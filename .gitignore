@@ -11,3 +11,7 @@ infra/data/
 *.dump
 .env
 .env.local
+__pycache__/
+*.pyc
+.venv/
+password.sec
