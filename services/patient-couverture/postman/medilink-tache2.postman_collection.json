@@ -103,7 +103,7 @@
         {
           "name": "Health",
           "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200 et statut ok', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().service).to.eql('couverture'); });"
+            "pm.test('200 et statut ok', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().statut).to.eql('ok'); });"
           ] } }],
           "request": { "method": "GET", "url": "{{couvertureUrl}}/health" }
         },
