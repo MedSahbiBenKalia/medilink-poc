@@ -1,14 +1,7 @@
 {
   "components": [
     { "key": "ipg", "label": "IPG patient", "type": "textfield", "validate": { "required": true } },
-    { "key": "numeroAssure", "label": "Numero assure", "type": "textfield", "validate": { "required": true } },
-    { "key": "typeCouverture", "label": "Type de couverture", "type": "select", "values": [
-      { "label": "CNAM", "value": "CNAM" },
-      { "label": "Assureur", "value": "ASSUREUR" }
-    ], "validate": { "required": true } },
-    { "key": "assureur", "label": "Assureur (STAR, COMAR...)", "type": "textfield" },
-    { "key": "organisme", "label": "Organisme", "type": "textfield", "defaultValue": "CNAM", "validate": { "required": true } },
-    { "key": "esbSoinsUrl", "label": "URL ESB Soins (copier depuis config.psd1)", "type": "textfield", "validate": { "required": true } },
+    { "key": "numeroAssure", "label": "Numero assure (facturation)", "type": "textfield", "validate": { "required": true } },
     { "key": "couvertureUrl", "label": "URL Couverture (copier depuis config.psd1)", "type": "textfield", "validate": { "required": true } },
     { "key": "sejourUrl", "label": "URL Sejour (copier depuis config.psd1)", "type": "textfield", "validate": { "required": true } },
     { "key": "esbGestionUrl", "label": "URL ESB Gestion (copier depuis config.psd1)", "type": "textfield", "validate": { "required": true } }
