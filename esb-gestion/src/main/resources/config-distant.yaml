@@ -1,0 +1,57 @@
+# Developpement a distance avec les mocks de la tache 5 (ngrok + SFTP via Tailscale, voir mocks/README.md).
+# Lancer avec -M-Denv=distant -M-Dportail.user=... -M-Dportail.password=... -M-Dsage.sftp.password=...
+# (identifiants communiques par T5, jamais commites)
+http:
+  host: "0.0.0.0"
+  port: "8082"
+  basePath: "/esb-gestion"
+
+facturation:            # meme PC (PC3)
+  protocol: "HTTP"
+  host: "localhost"
+  port: "8095"
+
+portail:                # mocks T5 via ngrok (HTTPS)
+  protocol: "HTTPS"
+  host: "capital-borax-festivity.ngrok-free.dev"
+  port: "443"
+  path: "/portail/bordereaux"
+  user: ""              # Basic auth seulement si renseigne
+  password: ""
+  maxRetries: "4"       # 1 envoi + 4 relances = 5 essais
+  retryMillis: "10000"  # 10 s entre deux essais
+  timeoutMillis: "10000"
+
+camunda:                # PC1
+  protocol: "HTTP"
+  host: "localhost"
+  port: "8080"
+  basePath: "/engine-rest"
+  user: ""
+  password: ""
+  maxRetries: "5"
+  retryMillis: "3000"
+
+mail:                   # Mailpit (PC4)
+  host: "localhost"
+  port: "1025"
+  from: "esb-gestion@medilink.tn"
+  to: "facturation@medilink.tn"
+
+cnam:
+  clinique: "MEDILINK-TUNIS"
+
+sage:
+  mode: "sftp"
+  fichierFactures: "factures.csv"
+  statutParDefaut: "ACCEPTEE"
+  timezone: "Africa/Tunis"
+  file:
+    dir: "C:/medilink/sage/import"
+  sftp:
+    host: "100.97.114.27"   # IP Tailscale du PC T5
+    port: "22"
+    user: "medilink"
+    password: ""
+    dir: "/sage/import"
+    knownHostsFile: ""      # chemin du known_hosts contenant la cle ED25519 de T5

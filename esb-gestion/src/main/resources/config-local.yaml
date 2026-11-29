@@ -1,0 +1,56 @@
+# Plan B : tout sur un seul PC (localhost). Lancer avec -M-Denv=local
+
+http:
+  host: "0.0.0.0"
+  port: "8082"
+  basePath: "/esb-gestion"
+
+facturation:            # meme PC (PC3)
+  protocol: "HTTP"
+  host: "localhost"
+  port: "8095"
+
+portail:                # faux portail CNAM (PC5)
+  protocol: "HTTP"
+  host: "localhost"
+  port: "8103"
+  path: "/portail/bordereaux"
+  user: ""              # Basic auth seulement si renseigne
+  password: ""
+  maxRetries: "4"       # 1 envoi + 4 relances = 5 essais
+  retryMillis: "10000"  # 10 s entre deux essais
+  timeoutMillis: "10000"
+
+camunda:                # PC1
+  protocol: "HTTP"
+  host: "localhost"
+  port: "8080"
+  basePath: "/engine-rest"
+  user: ""
+  password: ""
+  maxRetries: "5"
+  retryMillis: "3000"
+
+mail:                   # Mailpit (PC4)
+  host: "localhost"
+  port: "1025"
+  from: "esb-gestion@medilink.tn"
+  to: "facturation@medilink.tn"
+
+cnam:
+  clinique: "MEDILINK-TUNIS"
+
+sage:
+  mode: "file"          # file = dossier local ou partage reseau ; sftp = PC T5 via Tailscale
+  fichierFactures: "factures.csv"
+  statutParDefaut: "ACCEPTEE"
+  timezone: "Africa/Tunis"
+  file:
+    dir: "C:/medilink/sage/import"
+  sftp:
+    host: "localhost"
+    port: "22"
+    user: "medilink"
+    password: ""
+    dir: "/sage/import"
+    knownHostsFile: ""
