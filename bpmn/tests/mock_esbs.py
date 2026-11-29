@@ -1,20 +1,23 @@
 import json
+import os
 import re
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
-PORT = 8090
-RIGHTS = {"IPG-0002": False}
+PORT = int(os.environ.get("MOCK_PORT", "8090"))
+PATIENTS = {
+    "IPG-0001": {"numeroAssure": "CN-100001", "typeCouverture": "CNAM", "assureur": None, "organisme": "CNAM"},
+    "IPG-0002": {"numeroAssure": "CN-100002", "typeCouverture": "CNAM", "assureur": None, "organisme": "CNAM"},
+    "IPG-0003": {"numeroAssure": "ST-300003", "typeCouverture": "ASSUREUR", "assureur": "STAR", "organisme": "STAR"},
+    "IPG-0004": {"numeroAssure": "CN-100004", "typeCouverture": "CNAM", "assureur": None, "organisme": "CNAM"},
+}
+ESB_RIGHTS = {"CN-100002": False}
+COVERAGES = {}
+VERIFICATION_CALLS = {}
 INVOICES = {}
 BORDEREAUX = {}
 COUNTERS = {"sejour": 0, "facture": 0, "bordereau": 0}
-IPG_BY_ASSURANCE = {
-    "CN-100001": "IPG-0001",
-    "CN-100002": "IPG-0002",
-    "ST-300003": "IPG-0003",
-    "CN-100004": "IPG-0004",
-}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -39,21 +42,31 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/__test/reset":
             ipg = body.get("ipg")
-            if ipg not in IPG_BY_ASSURANCE.values():
+            if ipg not in PATIENTS:
                 self.respond(400, {"error": "Unknown test IPG"})
                 return
-            RIGHTS[ipg] = False
+            COVERAGES.pop(ipg, None)
+            VERIFICATION_CALLS[ipg] = 0
             self.respond(200, {"ipg": ipg, "rightsReset": True})
             return
 
-        if path == "/esb-soins/droits":
-            ipg = IPG_BY_ASSURANCE.get(body.get("numeroAssure"))
-            valid = ipg != "IPG-0002" or RIGHTS.get(ipg, False)
-            self.respond(200, {
+        if path == "/couvertures/verification":
+            ipg = body.get("ipg")
+            patient = PATIENTS.get(ipg)
+            if set(body) != {"ipg"} or patient is None:
+                self.respond(400, {"error": "Expected a known patient IPG"})
+                return
+            VERIFICATION_CALLS[ipg] = VERIFICATION_CALLS.get(ipg, 0) + 1
+            valid = ESB_RIGHTS.get(patient["numeroAssure"], True)
+            coverage = {
+                "ipg": ipg,
                 "droitsValides": valid,
+                "organisme": patient["organisme"],
                 "motif": None if valid else "Droits expires",
                 "accordId": "ACC-TEST" if valid else None,
-            })
+            }
+            COVERAGES[ipg] = coverage
+            self.respond(200, coverage)
             return
 
         if path == "/sejours":
@@ -65,6 +78,14 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/esb-gestion/factures":
+            patient = PATIENTS.get(body.get("ipg"))
+            if (
+                patient is None
+                or body.get("numeroAssure") != patient["numeroAssure"]
+                or body.get("organisme") != patient["organisme"]
+            ):
+                self.respond(400, {"error": "Invoice payload does not match patient data"})
+                return
             COUNTERS["facture"] += 1
             facture_id = "FAC-TEST-%04d" % COUNTERS["facture"]
             total = sum(
@@ -119,8 +140,20 @@ class Handler(BaseHTTPRequestHandler):
 
         match = re.fullmatch(r"/couvertures/(IPG-\d+)", path)
         if match:
-            RIGHTS[match.group(1)] = bool(body.get("droitsValides"))
-            self.respond(200, {"ipg": match.group(1), "droitsValides": RIGHTS[match.group(1)]})
+            ipg = match.group(1)
+            patient = PATIENTS.get(ipg)
+            if patient is None:
+                self.respond(404, {"error": "Unknown patient IPG"})
+                return
+            coverage = {
+                "ipg": ipg,
+                "droitsValides": True,
+                "organisme": patient["organisme"],
+                "motif": body.get("motif"),
+                "accordId": body.get("accordId"),
+            }
+            COVERAGES[ipg] = coverage
+            self.respond(200, coverage)
             return
 
         match = re.fullmatch(r"/esb-gestion/factures/([^/]+)/controle", path)

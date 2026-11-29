@@ -126,19 +126,12 @@ function Send-Message {
 function Start-Scenario {
     param(
         [string]$Ipg,
-        [string]$NumeroAssure,
-        [string]$TypeCouverture,
-        [string]$Assureur,
-        [string]$Organisme
+        [string]$NumeroAssure
     )
 
     $variables = @{
         ipg = @{ value = $Ipg; type = 'String' }
         numeroAssure = @{ value = $NumeroAssure; type = 'String' }
-        typeCouverture = @{ value = $TypeCouverture; type = 'String' }
-        assureur = @{ value = $Assureur; type = 'String' }
-        organisme = @{ value = $Organisme; type = 'String' }
-        esbSoinsUrl = @{ value = "$mock/esb-soins"; type = 'String' }
         couvertureUrl = @{ value = "$mock/couvertures"; type = 'String' }
         sejourUrl = @{ value = $mock; type = 'String' }
         esbGestionUrl = @{ value = "$mock/esb-gestion"; type = 'String' }
@@ -212,13 +205,13 @@ $baseActes = @(
     @{ codeActe = 'NUIT'; quantite = 2; prixUnitaire = 200 }
 )
 $scenarios = @(
-    @{ Name = 'nominal'; Ipg = 'IPG-0001'; NumeroAssure = 'CN-100001'; Type = 'CNAM'; Assureur = $null; Organisme = 'CNAM'; Actes = $baseActes; Reject = $false; Regularize = $false; Control = $false; ExpectedAmount = 1200; ExpectedActivities = @('EndPaiement') }
-    @{ Name = 'droits-invalides'; Ipg = 'IPG-0002'; NumeroAssure = 'CN-100002'; Type = 'CNAM'; Assureur = $null; Organisme = 'CNAM'; Actes = $baseActes; Reject = $false; Regularize = $true; Control = $false; ExpectedAmount = 1200; ExpectedActivities = @('RegulariserDroits', 'EndPaiement') }
-    @{ Name = 'facture-a-controler'; Ipg = 'IPG-0003'; NumeroAssure = 'ST-300003'; Type = 'ASSUREUR'; Assureur = 'STAR'; Organisme = 'STAR'; Actes = @(
+    @{ Name = 'nominal'; Ipg = 'IPG-0001'; NumeroAssure = 'CN-100001'; Actes = $baseActes; Reject = $false; Regularize = $false; Control = $false; ExpectedAmount = 1200; ExpectedActivities = @('EndPaiement') }
+    @{ Name = 'droits-invalides'; Ipg = 'IPG-0002'; NumeroAssure = 'CN-100002'; Actes = $baseActes; Reject = $false; Regularize = $true; Control = $false; ExpectedAmount = 1200; ExpectedActivities = @('RegulariserDroits', 'RegulariserCouverture', 'EndPaiement') }
+    @{ Name = 'facture-a-controler'; Ipg = 'IPG-0003'; NumeroAssure = 'ST-300003'; Actes = @(
         @{ codeActe = 'CHIR-B'; quantite = 1; prixUnitaire = 3500 }
         @{ codeActe = 'NUIT'; quantite = 5; prixUnitaire = 200 }
     ); Reject = $false; Regularize = $false; Control = $true; ExpectedAmount = 4500; ExpectedActivities = @('ControlerFacture', 'EndPaiement') }
-    @{ Name = 'rejet-cnam'; Ipg = 'IPG-0004'; NumeroAssure = 'CN-100004'; Type = 'CNAM'; Assureur = $null; Organisme = 'CNAM'; Actes = @(
+    @{ Name = 'rejet-cnam'; Ipg = 'IPG-0004'; NumeroAssure = 'CN-100004'; Actes = @(
         @{ codeActe = 'CONS'; quantite = 1; prixUnitaire = 50 }
         @{ codeActe = 'RADIO'; quantite = 1; prixUnitaire = 120 }
     ); Reject = $true; Regularize = $false; Control = $false; ExpectedAmount = 170; ExpectedActivities = @('CorrigerBordereau', 'AttenteReponseCorrigee', 'EndPaiement') }
@@ -230,8 +223,7 @@ foreach ($scenario in $scenarios) {
     $resetBody = ConvertTo-Json -InputObject @{ ipg = $scenario.Ipg } -Compress
     Invoke-RestMethod -Method Post -Uri "$mock/__test/reset" -ContentType 'application/json' `
         -Body $resetBody -TimeoutSec 20 | Out-Null
-    $processId = Start-Scenario -Ipg $scenario.Ipg -NumeroAssure $scenario.NumeroAssure `
-        -TypeCouverture $scenario.Type -Assureur $scenario.Assureur -Organisme $scenario.Organisme
+    $processId = Start-Scenario -Ipg $scenario.Ipg -NumeroAssure $scenario.NumeroAssure
 
     if ($scenario.Regularize) {
         $task = Wait-Task -ProcessInstanceId $processId -TaskDefinitionKey 'RegulariserDroits'

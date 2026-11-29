@@ -49,21 +49,29 @@ au nom de connexion, conformement a `interfaces.md`.
 
 Ouvrir ensuite Tasklist sur `http://localhost:28080/camunda/app/tasklist/`, se connecter
 avec `accueil1`, puis demarrer `processus1-admission-facturation`. Le formulaire de demarrage
-demande les URL de service : recopier les valeurs du fichier `config.psd1`. Pour la demo
+demande l'IPG du patient, le numero assure necessaire a la facturation et les URL de service.
+Les informations de couverture (type et assureur) ne sont pas ressaisies : le Service
+Couverture les obtient du Service Patient lors de la verification. Le numero assure reste
+saisi pour la facture, car l'API Facturation de la tache 7 l'exige et la reponse documentee
+du Service Couverture ne le fournit pas. Recopier les URL depuis `config.psd1`. Pour la demo
 multi-PC, modifier uniquement ce fichier avant de deployer.
 
 ## Parcours a verifier
 
-Apres le demarrage, l'accueil ouvre le sejour dans Tasklist. Le service attend ensuite le
-message `sortieValidee` correle sur `ipg`. Une fois la facture creee, une facture de plus de
-3000 DT passe par le controle de facturation. La decision CNAM arrive par `reponseCnam`,
-correlee sur `bordereauId`. Un rejet ouvre la tache de correction; le connecteur ESB corrige
-et renvoie le bordereau avant l'attente de la decision suivante.
+La verification des droits appelle `POST /couvertures/verification` avec le seul IPG.
+Le Service Couverture lit les donnees du patient, appelle l'ESB Soins et enregistre le
+resultat. Si les droits sont invalides, l'accueil peut regulariser la prise en charge;
+apres confirmation du Service Couverture, le processus ouvre directement le sejour sans
+relancer une verification ESB. Le service attend ensuite le message `sortieValidee` correle
+sur `ipg`. Une facture de plus de 3000 DT passe par le controle de facturation. La decision
+CNAM arrive par `reponseCnam`, correlee sur `bordereauId`. Un rejet ouvre la tache de
+correction; le connecteur ESB corrige et renvoie le bordereau avant l'attente de la decision
+suivante.
 
 | Scenario | Donnees de depart | Chemin attendu |
 |---|---|---|
 | Nominal | `IPG-0001`, CNAM | droits OK, 1200 DT, CNAM accepte, encaissement |
-| Droits invalides | `IPG-0002`, CNAM | regularisation, droits re-verifies, ouverture |
+| Droits invalides | `IPG-0002` | regularisation enregistree par Couverture, puis ouverture |
 | Facture a controler | `IPG-0003`, STAR | facture 4500 DT, controle valide, CNAM |
 | Rejet CNAM | `IPG-0004`, CNAM | rejet version 1, correction, acceptation version 2 |
 
@@ -76,7 +84,7 @@ branche attendue et le montant calcule.
 | Scenario | Montant | Verification |
 |---|---:|---|
 | Nominal | 1200 DT | CNAM accepte, encaissement termine |
-| Droits invalides | 1200 DT | regularisation puis droits re-verifies |
+| Droits invalides | 1200 DT | droits invalides enregistres, regularisation confirmee, sejour ouvert sans nouvel appel de verification |
 | Facture a controler | 4500 DT | controle valide puis encaissement |
 | Rejet CNAM | 170 DT | correction du bordereau puis acceptation |
 
@@ -118,6 +126,14 @@ Reponse CNAM (correlation sur `bordereauId`) :
     "motifRejet": { "value": null, "type": "String" }
   }
 }
+```
+
+Le mock ecoute par defaut sur le port 8090. Pour en choisir un autre, definir
+`MOCK_PORT` avant son lancement et mettre a jour `MockServiceBaseUrl` dans `config.psd1` :
+
+```powershell
+$env:MOCK_PORT = '8095'
+python .\tests\mock_esbs.py
 ```
 
 ## Livraison
