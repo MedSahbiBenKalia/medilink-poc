@@ -20,4 +20,11 @@ module.exports = {
   patientServiceUrl: env.PATIENT_SERVICE_URL || 'http://localhost:8091',
   esbSoinsUrl: env.ESB_SOINS_URL || 'http://localhost:8081/esb-soins',
   esbMode: (env.ESB_MODE || 'mock').toLowerCase(), // 'mock' ou 'real'
+
+  // Point d'entree unique (exposition des deux services par un seul tunnel ngrok)
+  entreePort: Number(env.ENTREE_PORT || 8099),
+  couvertureServiceUrl: env.COUVERTURE_SERVICE_URL || 'http://localhost:8092',
+  // Mot de passe optionnel (Basic Auth) : desactive si l'un des deux est vide
+  entreeUtilisateur: env.ENTREE_UTILISATEUR || '',
+  entreeMotDePasse: env.ENTREE_MOT_DE_PASSE || '',
 };

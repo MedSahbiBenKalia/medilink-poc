@@ -141,6 +141,43 @@ docker run -d -p 8092:8092 -e DB_URL=postgres://host.docker.internal:5432/soins 
   -e PATIENT_SERVICE_URL=http://host.docker.internal:8091 medilink-tache2 node src/couverture/server.js
 ```
 
+## 7 bis. Exposition à distance (point d'entrée unique et ngrok)
+
+Pour que les autres membres testent leurs appels avant le jour J (chacun sur sa propre connexion),
+les deux services sont exposés par **un seul** tunnel ngrok, à travers un petit point d'entrée :
+
+```
+Internet -> ngrok -> point d'entrée (8099) -> /patients/...    -> Service Patient    (8091)
+                                           -> /couvertures/... -> Service Couverture (8092)
+                                           -> /health          -> état des deux services
+```
+
+Les chemins restent ceux d'`interfaces.md` : les autres membres remplacent seulement l'URL de base
+(`http://192.168.1.12:8091` ou `:8092`) par l'URL ngrok. Ce point d'entrée n'est pas une API Gateway (rôle de Kong, tâche 10).
+
+```powershell
+npm run patient        # terminal 1
+npm run couverture     # terminal 2
+npm run entree         # terminal 3 -> http://localhost:8099
+ngrok http 8099 --url=https://<domaine-fixe>.ngrok-free.app   # terminal 4
+```
+
+Une fois pour toutes : créer un compte gratuit sur ngrok.com, puis `ngrok config add-authtoken <token>`
+(ne jamais committer le token). Le domaine fixe gratuit est indiqué dans le tableau de bord ngrok (menu *Domains*).
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `ENTREE_PORT` | `8099` | port du point d'entrée |
+| `PATIENT_SERVICE_URL` / `COUVERTURE_SERVICE_URL` | `http://localhost:8091` / `:8092` | services relayés |
+| `ENTREE_UTILISATEUR` / `ENTREE_MOT_DE_PASSE` | vides (désactivé) | mot de passe Basic Auth optionnel du tunnel |
+
+Remarques :
+- `GET /health` sur le point d'entrée renvoie `{ "statut": "ok", "services": { "patient": "ok", "couverture": "ok" } }`,
+  ou 503 avec `"degrade"` si un service est arrêté.
+- Avec un compte ngrok gratuit, un **navigateur** voit d'abord une page d'avertissement ngrok (*Visit Site*).
+  Postman, Camunda et Kong ne sont pas concernés. Un appel depuis du JavaScript dans un navigateur peut l'éviter avec l'en-tête `ngrok-skip-browser-warning: true`.
+- La collection Postman fonctionne à travers ngrok : mettre `patientUrl` et `couvertureUrl` à l'URL ngrok.
+
 ## 8. Jour J (PC2)
 
 1. Mettre PC2 en IP fixe `192.168.1.12`, puis lancer `infra/scripts/pare-feu.ps1 -Pc PC2`, qui ouvre notamment 8091 et 8092.
@@ -165,6 +202,7 @@ src/db.js                  pool PostgreSQL
 src/commun.js              Express, CORS, /health, gestion des erreurs, écoute sur 0.0.0.0
 src/patient/               Service Patient (server.js, validation.js)
 src/couverture/            Service Couverture (server.js, patientClient.js, esbClient.js)
+src/entree/server.js       point d'entrée unique (8099) pour exposer les deux services par un seul tunnel ngrok
 outils/faux-esb.js         faux ESB Soins pour les tests (non livré)
 postman/                   collection Postman
 captures/                  captures d'écran des tests (chapitre « résultats » du rapport)
