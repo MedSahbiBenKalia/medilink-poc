@@ -152,6 +152,15 @@ Internet -> ngrok -> point d'entrée (8099) -> /patients/...    -> Service Patie
                                            -> /health          -> état des deux services
 ```
 
+**URL publique (tests à distance) : https://crock-irritant-alike.ngrok-free.dev**
+(joignable seulement quand le PC de la tâche 2 et le tunnel sont allumés : prévenir avant de tester).
+
+| Service | Exemple via ngrok |
+|---|---|
+| État | `GET https://crock-irritant-alike.ngrok-free.dev/health` |
+| Patient | `GET https://crock-irritant-alike.ngrok-free.dev/patients/IPG-0001` |
+| Couverture | `POST https://crock-irritant-alike.ngrok-free.dev/couvertures/verification` `{ "ipg": "IPG-0001" }` |
+
 Les chemins restent ceux d'`interfaces.md` : les autres membres remplacent seulement l'URL de base
 (`http://192.168.1.12:8091` ou `:8092`) par l'URL ngrok. Ce point d'entrée n'est pas une API Gateway (rôle de Kong, tâche 10).
 
@@ -159,7 +168,7 @@ Les chemins restent ceux d'`interfaces.md` : les autres membres remplacent seule
 npm run patient        # terminal 1
 npm run couverture     # terminal 2
 npm run entree         # terminal 3 -> http://localhost:8099
-ngrok http 8099 --url=https://<domaine-fixe>.ngrok-free.app   # terminal 4
+ngrok http 8099 --url=https://crock-irritant-alike.ngrok-free.dev   # terminal 4
 ```
 
 Une fois pour toutes : créer un compte gratuit sur ngrok.com, puis `ngrok config add-authtoken <token>`
