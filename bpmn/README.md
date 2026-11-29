@@ -49,11 +49,12 @@ au nom de connexion, conformement a `interfaces.md`.
 
 Ouvrir ensuite Tasklist sur `http://localhost:28080/camunda/app/tasklist/`, se connecter
 avec `accueil1`, puis demarrer `processus1-admission-facturation`. Le formulaire de demarrage
-demande l'IPG du patient, le numero assure necessaire a la facturation et les URL de service.
-Les informations de couverture (type et assureur) ne sont pas ressaisies : le Service
-Couverture les obtient du Service Patient lors de la verification. Le numero assure reste
-saisi pour la facture, car l'API Facturation de la tache 7 l'exige et la reponse documentee
-du Service Couverture ne le fournit pas. Recopier les URL depuis `config.psd1`. Pour la demo
+demande seulement l'IPG du patient et les URL de service.
+Les informations de couverture (numero assure, type, assureur) ne sont pas ressaisies : le Service
+Couverture les obtient du Service Patient lors de la verification et renvoie `organisme` et
+`numeroAssure`, que le processus transmet ensuite a la facturation. Apres une regularisation,
+c'est le numero renvoye par la regularisation (eventuellement nouveau) qui est utilise.
+Recopier les URL depuis `config.psd1`. Pour la demo
 multi-PC, modifier uniquement ce fichier avant de deployer.
 
 ## Parcours a verifier

@@ -1,7 +1,6 @@
 {
   "components": [
     { "key": "ipg", "label": "IPG patient", "type": "textfield", "validate": { "required": true } },
-    { "key": "numeroAssure", "label": "Numero assure (facturation)", "type": "textfield", "validate": { "required": true } },
     { "key": "couvertureUrl", "label": "URL Couverture (copier depuis config.psd1)", "type": "textfield", "validate": { "required": true } },
     { "key": "sejourUrl", "label": "URL Sejour (copier depuis config.psd1)", "type": "textfield", "validate": { "required": true } },
     { "key": "esbGestionUrl", "label": "URL ESB Gestion (copier depuis config.psd1)", "type": "textfield", "validate": { "required": true } }

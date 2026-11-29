@@ -93,9 +93,13 @@ Le patient obtenu après modification est validé en entier. L'IPG n'est pas mod
 
 Réponse commune :
 ```json
-{ "ipg": "IPG-0001", "droitsValides": true, "organisme": "CNAM", "motif": null, "accordId": "ACC-0001" }
+{ "ipg": "IPG-0001", "droitsValides": true, "organisme": "CNAM", "numeroAssure": "CN-100001",
+  "motif": null, "accordId": "ACC-0001" }
 ```
 `organisme` vaut `CNAM`, ou le nom de l'assureur privé (`STAR`, `COMAR`…).
+`numeroAssure` (ajout par rapport à `interfaces.md`) est le numéro d'assuré **actuel** du patient, lu dans le Service Patient.
+Le workflow (tâche 8) le transmet à la facturation : l'accueil n'a pas à le ressaisir, et après une régularisation
+c'est le nouveau numéro qui part dans la facture et le bordereau.
 
 Régularisation (`PATCH`), où tous les champs sont optionnels :
 ```json

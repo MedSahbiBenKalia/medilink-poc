@@ -131,7 +131,7 @@ function Start-Scenario {
 
     $variables = @{
         ipg = @{ value = $Ipg; type = 'String' }
-        numeroAssure = @{ value = $NumeroAssure; type = 'String' }
+        # numeroAssure n'est plus fourni au demarrage : il vient de la reponse du Service Couverture
         couvertureUrl = @{ value = "$mock/couvertures"; type = 'String' }
         sejourUrl = @{ value = $mock; type = 'String' }
         esbGestionUrl = @{ value = "$mock/esb-gestion"; type = 'String' }

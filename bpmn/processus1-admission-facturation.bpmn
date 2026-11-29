@@ -33,6 +33,7 @@
             <camunda:outputParameter name="motifDroits">${S(droitsResponse).prop("motif").value()}</camunda:outputParameter>
             <camunda:outputParameter name="accordId">${S(droitsResponse).prop("accordId").value()}</camunda:outputParameter>
             <camunda:outputParameter name="organisme">${S(droitsResponse).prop("organisme").value()}</camunda:outputParameter>
+            <camunda:outputParameter name="numeroAssure">${S(droitsResponse).prop("numeroAssure").value()}</camunda:outputParameter>
           </camunda:inputOutput>
         </camunda:connector>
       </bpmn:extensionElements>
@@ -75,6 +76,7 @@
             <camunda:outputParameter name="motifDroits">${S(regularisationResponse).prop("motif").value()}</camunda:outputParameter>
             <camunda:outputParameter name="accordId">${S(regularisationResponse).prop("accordId").value()}</camunda:outputParameter>
             <camunda:outputParameter name="organisme">${S(regularisationResponse).prop("organisme").value()}</camunda:outputParameter>
+            <camunda:outputParameter name="numeroAssure">${S(regularisationResponse).prop("numeroAssure").value()}</camunda:outputParameter>
           </camunda:inputOutput>
         </camunda:connector>
       </bpmn:extensionElements>

@@ -35,8 +35,17 @@ async function enregistrerCouverture(ipg, droitsValides, motif, accordId) {
 }
 
 // Reponse commune aux trois routes (format de interfaces.md §2).
+// numeroAssure est ajoute (champ en plus du contrat) : le workflow le transmet a la facturation,
+// ce qui evite de le ressaisir a l'accueil et garantit le bon numero apres une regularisation.
 function reponse(patient, droitsValides, motif, accordId) {
-  return { ipg: patient.ipg, droitsValides, organisme: organismeDe(patient), motif, accordId };
+  return {
+    ipg: patient.ipg,
+    droitsValides,
+    organisme: organismeDe(patient),
+    numeroAssure: patient.numeroAssure,
+    motif,
+    accordId,
+  };
 }
 
 async function patientExistant(ipg) {

@@ -62,6 +62,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ipg": ipg,
                 "droitsValides": valid,
                 "organisme": patient["organisme"],
+                "numeroAssure": patient["numeroAssure"],
                 "motif": None if valid else "Droits expires",
                 "accordId": "ACC-TEST" if valid else None,
             }
@@ -149,6 +150,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ipg": ipg,
                 "droitsValides": True,
                 "organisme": patient["organisme"],
+                "numeroAssure": patient["numeroAssure"],
                 "motif": body.get("motif"),
                 "accordId": body.get("accordId"),
             }

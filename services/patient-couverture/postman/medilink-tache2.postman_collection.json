@@ -110,7 +110,7 @@
         {
           "name": "Verifier IPG-0001 (CNAM, nominal -> true)",
           "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('droits valides, CNAM', () => { pm.response.to.have.status(200); const c = pm.response.json(); pm.expect(c.droitsValides).to.eql(true); pm.expect(c.organisme).to.eql('CNAM'); pm.expect(c.accordId).to.be.a('string'); });"
+            "pm.test('droits valides, CNAM, numero assure fourni', () => { pm.response.to.have.status(200); const c = pm.response.json(); pm.expect(c.droitsValides).to.eql(true); pm.expect(c.organisme).to.eql('CNAM'); pm.expect(c.numeroAssure).to.eql('CN-100001'); pm.expect(c.accordId).to.be.a('string'); });"
           ] } }],
           "request": {
             "method": "POST",
@@ -170,7 +170,7 @@
         {
           "name": "Regulariser IPG-0002 (PATCH, nouveau numero CN-100002B)",
           "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('droits valides apres regularisation', () => { pm.response.to.have.status(200); const c = pm.response.json(); pm.expect(c.droitsValides).to.eql(true); pm.expect(c.accordId).to.eql('ACC-MANUEL-01'); pm.expect(c.motif).to.eql('Carte CNAM renouvelée'); });"
+            "pm.test('droits valides apres regularisation', () => { pm.response.to.have.status(200); const c = pm.response.json(); pm.expect(c.droitsValides).to.eql(true); pm.expect(c.accordId).to.eql('ACC-MANUEL-01'); pm.expect(c.motif).to.eql('Carte CNAM renouvelée'); pm.expect(c.numeroAssure).to.eql('CN-100002B'); });"
           ] } }],
           "request": {
             "method": "PATCH",
