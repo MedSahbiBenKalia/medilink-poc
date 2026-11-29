@@ -1,0 +1,410 @@
+{
+  "info": {
+    "name": "MediLink - Service Facturation (8095)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8095"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /factures - IPG-0001 nominal (1200 DT)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test(\"1200 / 960 / 240\", () => { pm.expect(j.montantTotal).to.eql(1200); pm.expect(j.partOrganisme).to.eql(960); pm.expect(j.partPatient).to.eql(240); });",
+              "pm.test(\"pas de controle\", () => pm.expect(j.aControler).to.eql(false));",
+              "pm.collectionVariables.set(\"factureId\", j.factureId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/factures",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "factures"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ipg\": \"IPG-0001\",\n  \"sejourId\": \"SEJ-0001\",\n  \"dateSortie\": \"2026-12-12\",\n  \"numeroAssure\": \"CN-100001\",\n  \"organisme\": \"CNAM\",\n  \"actes\": [\n    {\n      \"codeActe\": \"CHIR-A\",\n      \"quantite\": 1,\n      \"prixUnitaire\": 800\n    },\n    {\n      \"codeActe\": \"NUIT\",\n      \"quantite\": 2,\n      \"prixUnitaire\": 200\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /factures - IPG-0003 (4500 DT, a controler)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test(\"4500 a controler\", () => { pm.expect(j.montantTotal).to.eql(4500); pm.expect(j.aControler).to.eql(true); });",
+              "pm.collectionVariables.set(\"factureControleId\", j.factureId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/factures",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "factures"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ipg\": \"IPG-0003\",\n  \"sejourId\": \"SEJ-0003\",\n  \"dateSortie\": \"2026-12-12\",\n  \"numeroAssure\": \"ST-300003\",\n  \"organisme\": \"STAR\",\n  \"actes\": [\n    {\n      \"codeActe\": \"CHIR-B\",\n      \"quantite\": 1\n    },\n    {\n      \"codeActe\": \"NUIT\",\n      \"quantite\": 5\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /factures - code acte inconnu (anomalie)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"anomalie\", () => pm.expect(pm.response.json().aControler).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/factures",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "factures"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ipg\": \"IPG-0004\",\n  \"sejourId\": \"SEJ-0004\",\n  \"dateSortie\": \"2026-12-12\",\n  \"numeroAssure\": \"CN-100004\",\n  \"organisme\": \"CNAM\",\n  \"actes\": [\n    {\n      \"codeActe\": \"XXX\",\n      \"quantite\": 1\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /factures - corps invalide (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/factures",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "factures"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ipg\": \"IPG-0001\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /factures/{id}",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/factures/{{factureId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "factures",
+            "{{factureId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /factures/{id}/encaissement - part patient",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/factures/{{factureId}}/encaissement",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "factures",
+            "{{factureId}}",
+            "encaissement"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"montant\": 240\n}"
+        }
+      }
+    },
+    {
+      "name": "PUT /factures/{id}/controle - VALIDEE",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/factures/{{factureControleId}}/controle",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "factures",
+            "{{factureControleId}}",
+            "controle"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"VALIDEE\",\n  \"commentaire\": \"verifie par la finance\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /bordereaux",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"version 1\", () => pm.expect(pm.response.json().version).to.eql(1));",
+              "pm.collectionVariables.set(\"bordereauId\", pm.response.json().bordereauId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/bordereaux",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "bordereaux"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"factureId\": \"{{factureId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /bordereaux - doublon (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/bordereaux",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "bordereaux"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"factureId\": \"{{factureId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PUT /bordereaux/{id}/correction - version 2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"version 2\", () => pm.expect(pm.response.json().version).to.eql(2));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/bordereaux/{{bordereauId}}/correction",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "bordereaux",
+            "{{bordereauId}}",
+            "correction"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actes\": [\n    {\n      \"codeActe\": \"CHIR-A\",\n      \"quantite\": 1\n    },\n    {\n      \"codeActe\": \"NUIT\",\n      \"quantite\": 2\n    }\n  ]\n}"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,405 @@
+{
+  "info": {
+    "name": "MediLink - Service Commandes & Fournisseurs (8096)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8096"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /commandes/proposition - PARA500",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test(\"SIPHAT 500 x 2 = 1000\", () => { pm.expect(j.fournisseur).to.eql(\"SIPHAT\"); pm.expect(j.quantite).to.eql(500); pm.expect(j.montant).to.eql(1000); pm.expect(j.statut).to.eql(\"PROPOSEE\"); });",
+              "pm.collectionVariables.set(\"commandeId\", j.commandeId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/commandes/proposition",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "commandes",
+            "proposition"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"codeArticle\": \"PARA500\",\n  \"stockActuel\": 95,\n  \"seuil\": 100\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /commandes/proposition - article inconnu (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/commandes/proposition",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "commandes",
+            "proposition"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"codeArticle\": \"NOPE\",\n  \"stockActuel\": 1,\n  \"seuil\": 2\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /commandes/{id}/reception - trop tot (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/commandes/{{commandeId}}/reception",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "commandes",
+            "{{commandeId}}",
+            "reception"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /commandes/{id}/statut - VALIDEE",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/commandes/{{commandeId}}/statut",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "commandes",
+            "{{commandeId}}",
+            "statut"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"statut\": \"VALIDEE\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PUT /commandes/{id}/statut - ENVOYEE",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/commandes/{{commandeId}}/statut",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "commandes",
+            "{{commandeId}}",
+            "statut"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"statut\": \"ENVOYEE\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PUT /commandes/{id}/statut - recul refuse (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/commandes/{{commandeId}}/statut",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "commandes",
+            "{{commandeId}}",
+            "statut"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"statut\": \"PROPOSEE\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PUT /commandes/{id}/statut - statut invalide (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/commandes/{{commandeId}}/statut",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "commandes",
+            "{{commandeId}}",
+            "statut"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"statut\": \"BIDON\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /commandes/{id}/reception",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"LIVREE\", () => pm.expect(pm.response.json().statut).to.eql(\"LIVREE\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/commandes/{{commandeId}}/reception",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "commandes",
+            "{{commandeId}}",
+            "reception"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /commandes/{id}/statut - FACTUREE",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/commandes/{{commandeId}}/statut",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "commandes",
+            "{{commandeId}}",
+            "statut"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"statut\": \"FACTUREE\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PUT /commandes/{id}/statut - PAYEE",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/commandes/{{commandeId}}/statut",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "commandes",
+            "{{commandeId}}",
+            "statut"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"statut\": \"PAYEE\"\n}"
+        }
+      }
+    }
+  ]
+}
