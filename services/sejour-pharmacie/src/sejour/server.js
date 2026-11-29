@@ -1,6 +1,7 @@
 // Service Séjour & Actes (port SEJOUR_PORT, 8093 par défaut)
 // Propriétaire des tables "sejour" et "acte" de la BDD Soins.
-// Dépend de la table "lit" et "tarif" (lecture seule), et de la table "patient" (lecture seule).
+// Dépend de la table "lit" et "tarif" (lecture seule).
+// Vérifie l'existence du patient via GET /patients/{ipg} du Service Patient (port 8091).
 // Envoie l'événement "sortie validée" à l'ESB Soins lors de la validation de sortie.
 const config = require('../config');
 const db = require('../db-soins');
@@ -22,6 +23,24 @@ function validerLigne(l) {
     && typeof l.codeActe === 'string' && l.codeActe.trim() !== ''
     && Number.isInteger(l.quantite) && l.quantite > 0
     && estDateIso(l.dateActe);
+}
+
+/**
+ * Vérifie l'existence du patient via le Service Patient (GET /patients/{ipg}).
+ * Lève ErreurHttp(404) si introuvable, ErreurHttp(502) si le service est indisponible.
+ * Remplace l'ancien accès SQL direct sur la table patient.
+ */
+async function verifierPatient(ipg) {
+  let rep;
+  try {
+    rep = await fetch(`${config.patientServiceUrl}/patients/${encodeURIComponent(ipg)}`, {
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch (err) {
+    throw new ErreurHttp(502, `Service Patient indisponible : ${err.message}`);
+  }
+  if (rep.status === 404) throw new ErreurHttp(404, `Patient ${ipg} introuvable`);
+  if (!rep.ok) throw new ErreurHttp(502, `Service Patient a répondu HTTP ${rep.status}`);
 }
 
 // Exécute une fonction dans une transaction PostgreSQL.
@@ -73,9 +92,8 @@ app.post('/sejours', async (req, res) => {
   if (typeof litId !== 'string' || litId.trim() === '') throw new ErreurHttp(400, 'litId obligatoire');
 
   const sejour = await transaction(async (client) => {
-    // Vérifier que le patient existe
-    const { rows: patients } = await client.query('SELECT 1 FROM patient WHERE ipg = $1', [ipg]);
-    if (patients.length === 0) throw new ErreurHttp(404, `Patient ${ipg} introuvable`);
+    // Vérifier que le patient existe via le Service Patient (GET /patients/{ipg})
+    await verifierPatient(ipg);
 
     // Verrouiller le lit pour éviter les conflits concurrents
     const { rows: lits } = await client.query(
