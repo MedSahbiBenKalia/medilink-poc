@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ESB Soins - API REST (APIKit, comme au TP2) et ses deux flux :
+    POST /esb-soins/droits             : routage CNAM (SOAP) / assureur prive (REST) avec un Choice
+    POST /esb-soins/evenements/sortie  : relais de la sortie validee vers Camunda (message sortieValidee)
+  Contrat : interfaces.md sections 4 et 6.
+-->
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit"
+	xmlns:wsc="http://www.mulesoft.org/schema/mule/wsc"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd
+http://www.mulesoft.org/schema/mule/wsc http://www.mulesoft.org/schema/mule/wsc/current/mule-wsc.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+	<!-- ================================================================== -->
+	<!-- Flux principal : listener HTTP + routeur APIKit                     -->
+	<!-- ================================================================== -->
+	<flow name="esb-soins-main">
+		<http:listener config-ref="esb-soins-httpListenerConfig" path="/esb-soins/*" doc:name="Listener /esb-soins/*">
+			<http:response statusCode="#[vars.httpStatus default 200]">
+				<http:headers><![CDATA[#[vars.outboundHeaders default {}]]]></http:headers>
+			</http:response>
+			<http:error-response statusCode="#[vars.httpStatus default 500]">
+				<http:body><![CDATA[#[payload]]]></http:body>
+				<http:headers><![CDATA[#[vars.outboundHeaders default {}]]]></http:headers>
+			</http:error-response>
+		</http:listener>
+		<apikit:router config-ref="esb-soins-config" doc:name="APIKit Router" />
+		<error-handler>
+			<on-error-propagate type="APIKIT:BAD_REQUEST, APP:DEMANDE_INVALIDE" doc:name="400 Requete invalide">
+				<ee:transform doc:name="Erreur 400">
+					<ee:message><ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ erreur: error.description }]]></ee:set-payload></ee:message>
+					<ee:variables><ee:set-variable variableName="httpStatus"><![CDATA[400]]></ee:set-variable></ee:variables>
+				</ee:transform>
+			</on-error-propagate>
+			<on-error-propagate type="APIKIT:NOT_FOUND" doc:name="404">
+				<ee:transform doc:name="Erreur 404">
+					<ee:message><ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ erreur: "Ressource inconnue" }]]></ee:set-payload></ee:message>
+					<ee:variables><ee:set-variable variableName="httpStatus"><![CDATA[404]]></ee:set-variable></ee:variables>
+				</ee:transform>
+			</on-error-propagate>
+			<on-error-propagate type="APIKIT:METHOD_NOT_ALLOWED" doc:name="405">
+				<ee:transform doc:name="Erreur 405">
+					<ee:message><ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ erreur: "Methode non autorisee" }]]></ee:set-payload></ee:message>
+					<ee:variables><ee:set-variable variableName="httpStatus"><![CDATA[405]]></ee:set-variable></ee:variables>
+				</ee:transform>
+			</on-error-propagate>
+			<on-error-propagate type="APIKIT:NOT_ACCEPTABLE" doc:name="406">
+				<ee:transform doc:name="Erreur 406">
+					<ee:message><ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ erreur: "Type de reponse non acceptable" }]]></ee:set-payload></ee:message>
+					<ee:variables><ee:set-variable variableName="httpStatus"><![CDATA[406]]></ee:set-variable></ee:variables>
+				</ee:transform>
+			</on-error-propagate>
+			<on-error-propagate type="APIKIT:UNSUPPORTED_MEDIA_TYPE" doc:name="415">
+				<ee:transform doc:name="Erreur 415">
+					<ee:message><ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ erreur: "Le corps doit etre en application/json" }]]></ee:set-payload></ee:message>
+					<ee:variables><ee:set-variable variableName="httpStatus"><![CDATA[415]]></ee:set-variable></ee:variables>
+				</ee:transform>
+			</on-error-propagate>
+			<on-error-propagate type="APIKIT:NOT_IMPLEMENTED" doc:name="501">
+				<ee:transform doc:name="Erreur 501">
+					<ee:message><ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ erreur: "Non implemente" }]]></ee:set-payload></ee:message>
+					<ee:variables><ee:set-variable variableName="httpStatus"><![CDATA[501]]></ee:set-variable></ee:variables>
+				</ee:transform>
+			</on-error-propagate>
+			<!-- Partenaire ou service eteint / trop lent : 503 (le Service Couverture le traduit en "ESB injoignable") -->
+			<on-error-propagate type="HTTP:CONNECTIVITY, HTTP:TIMEOUT, WSC:CONNECTIVITY, WSC:TIMEOUT, WSC:CANNOT_DISPATCH" doc:name="503 Injoignable">
+				<logger level="ERROR" doc:name="Log injoignable" message="#[output text/plain --- 'Appel sortant impossible : ' ++ (error.description default '')]" />
+				<ee:transform doc:name="Erreur 503">
+					<ee:message><ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ erreur: "Partenaire ou service injoignable : " ++ (error.description default "") }]]></ee:set-payload></ee:message>
+					<ee:variables><ee:set-variable variableName="httpStatus"><![CDATA[503]]></ee:set-variable></ee:variables>
+				</ee:transform>
+			</on-error-propagate>
+			<!-- Reponse d'erreur d'un partenaire (HTTP 4xx/5xx, SOAP Fault...) : 502 ; autre erreur : 500 -->
+			<on-error-propagate type="ANY" doc:name="502 / 500">
+				<logger level="ERROR" doc:name="Log erreur" message="#[output text/plain --- 'Erreur ' ++ (error.errorType.namespace default '') ++ ':' ++ (error.errorType.identifier default '') ++ ' - ' ++ (error.description default '')]" />
+				<ee:transform doc:name="Erreur 502 ou 500">
+					<ee:message><ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ erreur: error.description default "Erreur interne de l'ESB Soins" }]]></ee:set-payload></ee:message>
+					<ee:variables><ee:set-variable variableName="httpStatus"><![CDATA[%dw 2.0
+output application/java
+---
+if (["HTTP", "WSC"] contains error.errorType.namespace) 502 else 500]]></ee:set-variable></ee:variables>
+				</ee:transform>
+			</on-error-propagate>
+		</error-handler>
+	</flow>
+
+	<!-- Console APIKit (documentation et test de l'API, comme au TP2) : http://localhost:8081/console/ -->
+	<flow name="esb-soins-console">
+		<http:listener config-ref="esb-soins-httpListenerConfig" path="/console/*" doc:name="Listener console">
+			<http:response statusCode="#[vars.httpStatus default 200]">
+				<http:headers>#[vars.outboundHeaders default {}]</http:headers>
+			</http:response>
+			<http:error-response statusCode="#[vars.httpStatus default 500]">
+				<http:body>#[payload]</http:body>
+				<http:headers>#[vars.outboundHeaders default {}]</http:headers>
+			</http:error-response>
+		</http:listener>
+		<apikit:console config-ref="esb-soins-config" doc:name="APIKit Console" />
+	</flow>
+
+	<!-- ================================================================== -->
+	<!-- Flux 1 : POST /esb-soins/droits - routage des droits               -->
+	<!-- Entree : { numeroAssure, typeCouverture, assureur }                -->
+	<!-- Sortie : { droitsValides, motif, accordId } (meme JSON pour les 2) -->
+	<!-- ================================================================== -->
+	<flow name="post:\droits:application\json:esb-soins-config">
+		<set-variable variableName="numeroAssure" value="#[payload.numeroAssure]" doc:name="Set Variable numeroAssure" />
+		<set-variable variableName="typeCouverture" value="#[payload.typeCouverture]" doc:name="Set Variable typeCouverture" />
+		<set-variable variableName="assureur" value="#[payload.assureur]" doc:name="Set Variable assureur" />
+		<logger level="INFO" doc:name="Log demande" message="#[output text/plain --- 'Verification des droits : ' ++ vars.typeCouverture ++ ' ' ++ (vars.assureur default '') ++ ' ' ++ vars.numeroAssure]" />
+		<choice doc:name="Choice CNAM ou assureur">
+			<!-- CNAM : web service SOAP -->
+			<when expression="#[vars.typeCouverture == 'CNAM']">
+				<wsc:consume config-ref="CNAM_Web_Service_Consumer_Config" operation="verifierDroits" doc:name="Consume CNAM verifierDroits">
+					<wsc:message>
+						<wsc:body><![CDATA[#[%dw 2.0
+output application/xml
+ns ns0 urn:medilink:cnam:droits
+---
+{
+	ns0#verifierDroitsRequest: {
+		ns0#numeroAssure: vars.numeroAssure
+	}
+}]]]></wsc:body>
+					</wsc:message>
+				</wsc:consume>
+				<ee:transform doc:name="Reponse SOAP CNAM vers JSON">
+					<ee:message><ee:set-payload><![CDATA[%dw 2.0
+output application/json
+ns ns0 urn:medilink:cnam:droits
+var reponse = payload.body.ns0#verifierDroitsResponse
+var valides = (reponse.ns0#droitsValides default "false") as Boolean
+// La CNAM ne renvoie pas de numero d'accord : il est derive du numero d'assure (CN-100001 -> ACC-0001)
+var chiffres = (vars.numeroAssure default "") replace /[^0-9]/ with ""
+---
+{
+	droitsValides: valides,
+	motif: if (valides) null else (reponse.ns0#motif default "Droits CNAM invalides"),
+	accordId: if (valides and sizeOf(chiffres) >= 4) "ACC-" ++ chiffres[-4 to -1] else null
+}]]></ee:set-payload></ee:message>
+				</ee:transform>
+			</when>
+			<!-- Assureur prive : web service REST -->
+			<when expression="#[vars.typeCouverture == 'ASSUREUR' and not isEmpty(vars.assureur)]">
+				<http:request method="GET" config-ref="Assureur_HTTP_Request_config" path="/assureurs/{assureur}/droits/{numeroAssure}"
+					outputMimeType="application/json" doc:name="GET droits assureur">
+					<http:uri-params><![CDATA[#[{ assureur: vars.assureur, numeroAssure: vars.numeroAssure }]]]></http:uri-params>
+				</http:request>
+				<ee:transform doc:name="Reponse REST assureur vers JSON">
+					<ee:message><ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+	droitsValides: payload.droitsValides default false,
+	motif: payload.motif default null,
+	accordId: payload.accordId default null
+}]]></ee:set-payload></ee:message>
+				</ee:transform>
+			</when>
+			<otherwise>
+				<raise-error type="APP:DEMANDE_INVALIDE" description="assureur obligatoire quand typeCouverture vaut ASSUREUR" doc:name="Raise error" />
+			</otherwise>
+		</choice>
+		<logger level="INFO" doc:name="Log reponse" message="#[output text/plain --- 'Droits ' ++ vars.numeroAssure ++ ' : ' ++ write(payload, 'application/json', {indent: false})]" />
+	</flow>
+
+	<!-- ================================================================== -->
+	<!-- Flux 3 : POST /esb-soins/evenements/sortie - relais vers Camunda   -->
+	<!-- Entree : SortieValidee { ipg, sejourId, dateSortie, actes }        -->
+	<!-- Appel  : POST {camunda}/engine-rest/message (sortieValidee, ipg)   -->
+	<!-- ================================================================== -->
+	<flow name="post:\evenements\sortie:application\json:esb-soins-config">
+		<set-variable variableName="ipg" value="#[payload.ipg]" doc:name="Set Variable ipg" />
+		<set-variable variableName="sejourId" value="#[payload.sejourId]" doc:name="Set Variable sejourId" />
+		<logger level="INFO" doc:name="Log sortie recue" message="#[output text/plain --- 'Sortie validee recue : ' ++ vars.ipg ++ ' / ' ++ vars.sejourId]" />
+		<ee:transform doc:name="SortieValidee vers message Camunda">
+			<ee:message><ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+	messageName: p('camunda.message.sortie'),
+	correlationKeys: {
+		ipg: { value: payload.ipg, "type": "String" }
+	},
+	processVariables: {
+		sejourId:   { value: payload.sejourId, "type": "String" },
+		dateSortie: { value: payload.dateSortie as String, "type": "String" },
+		actes:      { value: write(payload.actes default [], "application/json", {indent: false}), "type": "Json" }
+	}
+}]]></ee:set-payload></ee:message>
+		</ee:transform>
+		<http:request method="POST" config-ref="Camunda_HTTP_Request_config" path="/message" doc:name="POST Camunda /message">
+			<http:headers><![CDATA[#[{ "Content-Type": "application/json" }]]]></http:headers>
+		</http:request>
+		<ee:transform doc:name="Accuse de reception">
+			<ee:message><ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+	accepte: true,
+	message: "Message " ++ p('camunda.message.sortie') ++ " transmis a Camunda",
+	ipg: vars.ipg,
+	sejourId: vars.sejourId
+}]]></ee:set-payload></ee:message>
+		</ee:transform>
+		<logger level="INFO" doc:name="Log message transmis" message="#[output text/plain --- 'Message sortieValidee transmis a Camunda pour ' ++ vars.ipg]" />
+	</flow>
+</mule>

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ESB Soins - Flux 2 : adaptateur DossierSoins (connecteur File).
+  DossierSoins n'a pas d'API : il exporte un CSV (separateur ;) dans le dossier "entree".
+    lignes ACTE       -> POST /sejours/{sejourId}/actes   (Service Sejour & Actes)
+    lignes MEDICAMENT -> POST /consommations              (Service Stock Pharmacie)
+  Fichier traite -> deplace dans "traite" ; en cas d'echec -> deplace dans "erreur".
+  Format du CSV : interfaces.md section 9.
+-->
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns:file="http://www.mulesoft.org/schema/mule/file"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/file http://www.mulesoft.org/schema/mule/file/current/mule-file.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+	<flow name="dossiersoins-adaptateur">
+		<!-- Surveille le dossier "entree" : seuls les *.csv sont lus (les .tmp en cours d'ecriture sont ignores).
+		     timeBetweenSizeCheck : attend que la taille du fichier soit stable avant de le lire. -->
+		<file:listener config-ref="DossierSoins_File_Config" directory="${dossiersoins.entree}"
+			moveToDirectory="${dossiersoins.traite}" applyPostActionWhenFailed="false"
+			timeBetweenSizeCheck="1" timeBetweenSizeCheckUnit="SECONDS"
+			outputMimeType='application/csv; separator=";"; header=true; streaming=false'
+			doc:name="On New CSV DossierSoins">
+			<scheduling-strategy>
+				<fixed-frequency frequency="${dossiersoins.frequence}" />
+			</scheduling-strategy>
+			<file:matcher filenamePattern="*.csv" directories="EXCLUDE" />
+		</file:listener>
+		<set-variable variableName="nomFichier" value="#[attributes.fileName]" doc:name="Set Variable nomFichier" />
+		<set-variable variableName="cheminFichier" value="#[attributes.path]" doc:name="Set Variable cheminFichier" />
+		<logger level="INFO" doc:name="Log fichier recu" message="#[output text/plain --- 'DossierSoins : fichier ' ++ vars.nomFichier ++ ' recu (' ++ (sizeOf(payload) as String) ++ ' lignes)']" />
+
+		<!-- Separation des lignes : actes regroupes par sejour, consommations une par une -->
+		<ee:transform doc:name="CSV vers actes et consommations">
+			<ee:variables>
+				<ee:set-variable variableName="actesParSejour"><![CDATA[%dw 2.0
+output application/java
+var actes = payload filter ((ligne) -> upper(trim(ligne."type" default "")) == "ACTE")
+---
+(actes groupBy ((ligne) -> ligne.sejourId)) pluck ((lignes, sejourId) -> {
+	sejourId: sejourId as String,
+	lignes: lignes map ((l) -> {
+		codeActe: trim(l.code),
+		quantite: l.quantite as Number,
+		// "date" = nom du champ dans interfaces.md ; "dateActe" = nom attendu par le Service Sejour & Actes
+		date: trim(l.date),
+		dateActe: trim(l.date)
+	})
+})]]></ee:set-variable>
+				<ee:set-variable variableName="consommations"><![CDATA[%dw 2.0
+output application/java
+---
+payload filter ((ligne) -> upper(trim(ligne."type" default "")) == "MEDICAMENT") map ((l) -> {
+	sejourId: trim(l.sejourId),
+	codeArticle: trim(l.code),
+	quantite: l.quantite as Number
+})]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+
+		<!-- Actes -> Service Sejour & Actes (un appel par sejour) -->
+		<foreach doc:name="For Each sejour" collection="#[vars.actesParSejour]">
+			<http:request method="POST" config-ref="Sejour_HTTP_Request_config" path="/sejours/{sejourId}/actes" doc:name="POST actes du sejour">
+				<http:body><![CDATA[#[output application/json --- { lignes: payload.lignes }]]]></http:body>
+				<http:uri-params><![CDATA[#[{ sejourId: payload.sejourId }]]]></http:uri-params>
+			</http:request>
+			<logger level="INFO" doc:name="Log actes enregistres" message="#[output text/plain --- 'Actes enregistres : ' ++ write(payload, 'application/json', {indent: false})]" />
+		</foreach>
+
+		<!-- Medicaments -> Service Stock Pharmacie (decremente le stock, peut publier stockSousSeuil) -->
+		<foreach doc:name="For Each consommation" collection="#[vars.consommations]">
+			<http:request method="POST" config-ref="Stock_HTTP_Request_config" path="/consommations" doc:name="POST consommation">
+				<http:body><![CDATA[#[output application/json --- payload]]]></http:body>
+			</http:request>
+			<logger level="INFO" doc:name="Log consommation enregistree" message="#[output text/plain --- 'Consommation enregistree : ' ++ write(payload, 'application/json', {indent: false})]" />
+		</foreach>
+
+		<logger level="INFO" doc:name="Log fichier traite" message="#[output text/plain --- 'DossierSoins : ' ++ vars.nomFichier ++ ' traite (' ++ (sizeOf(vars.actesParSejour) as String) ++ ' sejour(s), ' ++ (sizeOf(vars.consommations) as String) ++ ' consommation(s)) -> deplace dans traite']" />
+
+		<error-handler>
+			<!-- Le fichier n'est pas perdu : il part dans "erreur" pour etre corrige puis redepose -->
+			<on-error-propagate type="ANY" doc:name="Fichier en erreur">
+				<logger level="ERROR" doc:name="Log erreur fichier" message="#[output text/plain --- 'DossierSoins : echec du traitement de ' ++ (vars.nomFichier default '?') ++ ' : ' ++ (error.description default '')]" />
+				<file:move config-ref="DossierSoins_File_Config" sourcePath="#[vars.cheminFichier]" targetPath="${dossiersoins.erreur}"
+					createParentDirectories="true" overwrite="true" doc:name="Move vers erreur" />
+			</on-error-propagate>
+		</error-handler>
+	</flow>
+</mule>
