@@ -6,6 +6,23 @@ Contrat : [`../interfaces.md`](../interfaces.md) sections 5, 6 et 9.
 
 Base : `http://<PC3>:8082/esb-gestion`
 
+## Acces distant pour les tests (avant le jour J)
+
+Pendant le developpement, l'ESB Gestion est expose avec ngrok :
+
+**https://flavia-overmellow-uncially.ngrok-free.dev/esb-gestion**
+
+| Usage | Methode et URL |
+|---|---|
+| Verifier qu'il repond | `GET https://flavia-overmellow-uncially.ngrok-free.dev/esb-gestion/health` |
+| Callback du portail CNAM (T5) | `POST https://flavia-overmellow-uncially.ngrok-free.dev/esb-gestion/cnam/reponses` |
+| Autres routes | meme base + les chemins du tableau "Flux" ci-dessous |
+
+- Disponible seulement quand le PC de la tache 7 est allume (ESB + ngrok lances).
+- Environnement de test : BDD Gestion, Service Facturation et Camunda de test sur ce PC, pas le processus de la tache 8.
+- Dans un navigateur, ngrok affiche d'abord une page d'avertissement : cliquer sur "Visit Site". Postman, Mule et Mockoon ne sont pas concernes.
+- Le jour J, on n'utilise pas ngrok : `http://192.168.1.13:8082/esb-gestion` (meme Wi-Fi).
+
 ## Flux
 
 | Flux | Route | Ce qu'il fait |
