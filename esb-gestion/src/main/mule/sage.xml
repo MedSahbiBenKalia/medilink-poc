@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Flux 4 - Adaptateur Sage 100 : facture -> ligne CSV dans sage/import/factures.csv.
+  L'IPG devient un code client Sage (IPG-0001 -> CLI-0001).
+  sage.mode = file (dossier local ou partage reseau) ou sftp (dossier du PC T5 via Tailscale).
+  Le sous-flux "sage-ajouter-ligne" est reutilisable (tache 9 : factures-fournisseurs.csv).
+-->
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:file="http://www.mulesoft.org/schema/mule/file"
+      xmlns:sftp="http://www.mulesoft.org/schema/mule/sftp"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/file http://www.mulesoft.org/schema/mule/file/current/mule-file.xsd
+        http://www.mulesoft.org/schema/mule/sftp http://www.mulesoft.org/schema/mule/sftp/current/mule-sftp.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+    <!-- POST /esb-gestion/sage/factures : { "factureId": "FAC-0001", "statut": "ACCEPTEE" (optionnel) } -->
+    <flow name="sage-ecrire-facture">
+        <http:listener config-ref="Listener_ESB_Gestion" path="/sage/factures" allowedMethods="POST" doc:name="POST /sage/factures">
+            <http:response statusCode="#[vars.httpStatus default 200]" />
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body><![CDATA[#[output application/json --- { error: error.description default "Erreur interne" }]]]></http:body>
+            </http:error-response>
+        </http:listener>
+        <choice doc:name="factureId present ?">
+            <when expression="#[!(payload is Object) or isEmpty(payload.factureId)]">
+                <raise-error type="APP:REQUETE_INVALIDE" description="factureId requis" doc:name="400" />
+            </when>
+        </choice>
+        <set-variable variableName="statutSage" value="#[output application/java --- payload.statut default p('sage.statutParDefaut')]" doc:name="statutSage" />
+        <set-variable variableName="methode" value="GET" doc:name="methode" />
+        <set-variable variableName="chemin" value="#['/factures/' ++ payload.factureId]" doc:name="chemin" />
+        <flow-ref name="appeler-facturation" doc:name="Facturation : lire la facture" />
+
+        <ee:transform doc:name="Facture vers ligne Sage">
+            <ee:message>
+                <ee:set-payload resource="dwl/sage-facture-ligne.dwl" />
+            </ee:message>
+        </ee:transform>
+        <set-variable variableName="fichierSage" value="${sage.fichierFactures}" doc:name="fichierSage" />
+        <set-variable variableName="enteteSage" value="codeClient;ipg;numeroFacture;date;montantTotal;partPatient;partOrganisme;statut" doc:name="enteteSage" />
+        <flow-ref name="sage-ajouter-ligne" doc:name="Ajouter au CSV Sage" />
+
+        <set-variable variableName="httpStatus" value="201" doc:name="httpStatus" />
+        <set-payload doc:name="Reponse" value='#[output application/json --- {
+            factureId: vars.ligneSage splitBy ";" then $[2],
+            codeClient: vars.ligneSage splitBy ";" then $[0],
+            fichier: vars.fichierSage,
+            ligne: vars.ligneSage
+        }]' />
+    </flow>
+
+    <!--
+      Ajoute une ligne a un CSV Sage sans ecraser ni dupliquer l'en-tete.
+      Entree : payload = ligne (texte, sans fin de ligne), vars.fichierSage, vars.enteteSage.
+    -->
+    <sub-flow name="sage-ajouter-ligne">
+        <set-variable variableName="ligneSage" value="#[output application/java --- payload as String]" doc:name="ligneSage" />
+        <set-variable variableName="contenuExistant" value="" doc:name="contenuExistant" />
+        <!-- Chemin complet : les dossiers manquants sont crees a la premiere ecriture -->
+        <set-variable variableName="cheminSage" doc:name="cheminSage"
+                      value="#[output application/java --- (if (p('sage.mode') == 'sftp') p('sage.sftp.dir') else p('sage.file.dir')) ++ '/' ++ vars.fichierSage]" />
+        <choice doc:name="Lire le fichier existant">
+            <when expression="#[p('sage.mode') == 'sftp']">
+                <try doc:name="Try">
+                    <sftp:read config-ref="SFTP_Sage" path="#[vars.cheminSage]" outputMimeType="text/plain" target="contenuExistant" doc:name="SFTP read" />
+                    <error-handler>
+                        <on-error-continue type="SFTP:ILLEGAL_PATH, SFTP:FILE_DOESNT_EXIST" doc:name="Fichier absent">
+                            <logger level="INFO" message="#['Nouveau fichier Sage (SFTP) : ' ++ vars.cheminSage]" />
+                        </on-error-continue>
+                    </error-handler>
+                </try>
+            </when>
+            <otherwise>
+                <try doc:name="Try">
+                    <file:read config-ref="Dossier_Sage" path="#[vars.cheminSage]" outputMimeType="text/plain" target="contenuExistant" doc:name="File read" />
+                    <error-handler>
+                        <on-error-continue type="FILE:ILLEGAL_PATH, FILE:FILE_DOESNT_EXIST" doc:name="Fichier absent">
+                            <logger level="INFO" message="#['Nouveau fichier Sage : ' ++ vars.cheminSage]" />
+                        </on-error-continue>
+                    </error-handler>
+                </try>
+            </otherwise>
+        </choice>
+        <!-- En-tete si le fichier est vide ; saut de ligne si la derniere ligne n'est pas terminee -->
+        <set-payload doc:name="Texte a ajouter" value='#[output text/plain --- do {
+            var existant = (vars.contenuExistant default "") as String
+            var nl = "\r\n"
+            ---
+            (if (isBlank(existant)) vars.enteteSage ++ nl
+             else if (existant endsWith "\n") ""
+             else nl) ++ vars.ligneSage ++ nl
+        }]' />
+        <choice doc:name="Ecrire (append)">
+            <when expression="#[p('sage.mode') == 'sftp']">
+                <sftp:write config-ref="SFTP_Sage" path="#[vars.cheminSage]" mode="APPEND" createParentDirectories="true" doc:name="SFTP write (append)" />
+            </when>
+            <otherwise>
+                <file:write config-ref="Dossier_Sage" path="#[vars.cheminSage]" mode="APPEND" createParentDirectories="true" doc:name="File write (append)" />
+            </otherwise>
+        </choice>
+        <logger level="INFO" doc:name="Log Sage" message="#['Ligne ajoutee a ' ++ vars.cheminSage ++ ' : ' ++ vars.ligneSage]" />
+    </sub-flow>
+
+</mule>

@@ -1,0 +1,103 @@
+newman
+
+MediLink - ESB Gestion (tache 7)
+
+Folder 0. Sante
+Sub-folder GET /health
+  GET http://mule:8082/esb-gestion/health [200 OK, 197B, 451ms]
+  Pass  HTTP 200
+
+Folder 1. Facturation exposee au workflow
+Sub-folder Creer facture nominale (IPG-0001, 1200 DT)
+  POST http://mule:8082/esb-gestion/factures [201 Created, 285B, 294ms]
+  Pass  HTTP 201
+  Pass  1200 DT, 80/20, pas de controle
+
+Sub-folder Lire la facture
+  GET http://mule:8082/esb-gestion/factures/FAC-0001 [200 OK, 514B, 20ms]
+  Pass  HTTP 200
+
+Sub-folder Encaisser la part patient
+  POST http://mule:8082/esb-gestion/factures/FAC-0001/encaissement [201 Created, 211B, 17ms]
+  Pass  HTTP 201
+  Pass  ENCAISSEE
+
+Sub-folder Creer facture a controler (IPG-0003, 4500 DT)
+  POST http://mule:8082/esb-gestion/factures [201 Created, 310B, 18ms]
+  Pass  HTTP 201
+  Pass  aControler = true
+
+Sub-folder Controle de la facture (VALIDEE)
+  PUT http://mule:8082/esb-gestion/factures/FAC-0002/controle [200 OK, 325B, 14ms]
+  Pass  HTTP 200
+
+Sub-folder Facture inconnue -> 404
+  GET http://mule:8082/esb-gestion/factures/FAC-9999 [404 Not Found, 177B, 43ms]
+  Pass  HTTP 404
+
+Folder 2. Bordereau CNAM (JSON -> XML, Until Successful)
+Sub-folder Creer facture rejet CNAM (IPG-0004)
+  POST http://mule:8082/esb-gestion/factures [201 Created, 283B, 16ms]
+  Pass  HTTP 201
+
+Sub-folder Bordereau nominal -> portail
+  POST http://mule:8082/esb-gestion/bordereaux [201 Created, 278B, 152ms]
+  Pass  HTTP 201
+  Pass  envoye en version 1
+
+Sub-folder Bordereau rejet -> portail (v1)
+  POST http://mule:8082/esb-gestion/bordereaux [201 Created, 278B, 33ms]
+  Pass  HTTP 201
+
+Sub-folder Bordereau deja cree -> 409
+  POST http://mule:8082/esb-gestion/bordereaux [409 Conflict, 190B, 18ms]
+  Pass  HTTP 409
+
+Sub-folder Corriger le bordereau rejete -> portail (v2)
+  PUT http://mule:8082/esb-gestion/bordereaux/BRD-0002/correction [200 OK, 273B, 44ms]
+  Pass  HTTP 200
+  Pass  version 2
+
+Folder 3. Reponse CNAM -> Camunda (+ e-mail)
+Sub-folder Reponse ACCEPTE
+  POST http://mule:8082/esb-gestion/cnam/reponses [200 OK, 246B, 63ms]
+  Pass  HTTP 200
+
+Sub-folder Reponse REJETE (e-mail Mailpit)
+  POST http://mule:8082/esb-gestion/cnam/reponses [200 OK, 244B, 108ms]
+  Pass  HTTP 200
+  Pass  alerte e-mail envoyee
+
+Sub-folder Decision invalide -> 400
+  POST http://mule:8082/esb-gestion/cnam/reponses [400 Bad Request, 218B, 14ms]
+  Pass  HTTP 400
+
+Folder 4. Adaptateur Sage
+Sub-folder Ecrire la facture dans Sage
+  POST http://mule:8082/esb-gestion/sage/factures [201 Created, 308B, 57ms]
+  Pass  HTTP 201
+  Pass  IPG -> code client
+
+Sub-folder factureId manquant -> 400
+  POST http://mule:8082/esb-gestion/sage/factures [400 Bad Request, 184B, 8ms]
+  Pass  HTTP 400
+
+-------------------------------------------------------------------
+|                         |          executed |            failed |
+--------------------------+-------------------+--------------------
+|              iterations |                 1 |                 0 |
+--------------------------+-------------------+--------------------
+|                requests |                17 |                 0 |
+--------------------------+-------------------+--------------------
+|            test-scripts |                17 |                 0 |
+--------------------------+-------------------+--------------------
+|      prerequest-scripts |                 0 |                 0 |
+--------------------------+-------------------+--------------------
+|              assertions |                24 |                 0 |
+-------------------------------------------------------------------
+| total run duration: 1642ms                                      |
+-------------------------------------------------------------------
+| total data received: 2.27kB (approx)                            |
+-------------------------------------------------------------------
+| average response time: 80ms [min: 8ms, max: 451ms, s.d.: 115ms] |
+-------------------------------------------------------------------

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Flux 3 - Reponse de la CNAM -> message "reponseCnam" a Camunda (+ e-mail d'alerte si REJETE).
+  Appele par le faux portail CNAM (callback Mockoon) ou par la "CNAM" avec Postman.
+-->
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:email="http://www.mulesoft.org/schema/mule/email"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/email http://www.mulesoft.org/schema/mule/email/current/mule-email.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+    <!-- POST /esb-gestion/cnam/reponses : { "bordereauId": "BRD-0001", "decision": "REJETE", "motif": "Code acte invalide" } -->
+    <flow name="cnam-reponse-vers-camunda">
+        <http:listener config-ref="Listener_ESB_Gestion" path="/cnam/reponses" allowedMethods="POST" doc:name="POST /cnam/reponses">
+            <http:response statusCode="#[vars.httpStatus default 200]" />
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body><![CDATA[#[output application/json --- { error: error.description default "Erreur interne" }]]]></http:body>
+            </http:error-response>
+        </http:listener>
+        <choice doc:name="Reponse valide ?">
+            <when expression="#[!(payload is Object) or isEmpty(payload.bordereauId) or !(['ACCEPTE', 'REJETE'] contains payload.decision)]">
+                <raise-error type="APP:REQUETE_INVALIDE" description="bordereauId requis et decision = ACCEPTE ou REJETE" doc:name="400" />
+            </when>
+        </choice>
+        <set-variable variableName="reponse" value="#[output application/java --- payload]" doc:name="reponse" />
+        <logger level="INFO" doc:name="Log entree" message="#['Reponse CNAM : ' ++ payload.bordereauId ++ ' ' ++ payload.decision ++ (if (payload.motif != null) ' (' ++ payload.motif ++ ')' else '')]" />
+
+        <ee:transform doc:name="Message Camunda reponseCnam">
+            <ee:message>
+                <ee:set-payload resource="dwl/message-reponse-cnam.dwl" />
+            </ee:message>
+        </ee:transform>
+        <!-- Le processus peut ne pas encore attendre le message (400 de Camunda) : on reessaie quelques fois -->
+        <until-successful maxRetries="${camunda.maxRetries}" millisBetweenRetries="${camunda.retryMillis}" doc:name="Until Successful (Camunda)">
+            <http:request config-ref="Requete_Camunda" method="POST" path="/message" doc:name="POST /engine-rest/message">
+                <http:headers><![CDATA[#[if (isEmpty(p('camunda.user'))) {}
+                    else { Authorization: 'Basic ' ++ dw::core::Binaries::toBase64((p('camunda.user') ++ ':' ++ p('camunda.password')) as Binary {encoding: 'UTF-8'}) }]]]></http:headers>
+            </http:request>
+        </until-successful>
+        <logger level="INFO" doc:name="Log Camunda" message="#['Message reponseCnam correle dans Camunda pour ' ++ vars.reponse.bordereauId]" />
+
+        <set-variable variableName="alerteEmail" value="#[false]" doc:name="alerteEmail" />
+        <choice doc:name="Rejet ?">
+            <when expression="#[vars.reponse.decision == 'REJETE']">
+                <flow-ref name="alerte-rejet-email" doc:name="E-mail d'alerte" />
+            </when>
+        </choice>
+
+        <set-payload doc:name="Reponse" value='#[output application/json --- {
+            bordereauId: vars.reponse.bordereauId,
+            decision: vars.reponse.decision,
+            messageCamunda: "reponseCnam",
+            alerteEmail: vars.alerteEmail
+        }]' />
+    </flow>
+
+    <!-- E-mail vers facturation@medilink.tn (Mailpit). Un echec d'envoi est journalise sans bloquer le flux. -->
+    <sub-flow name="alerte-rejet-email">
+        <try doc:name="Try">
+            <email:send config-ref="SMTP_Mailpit" fromAddress="${mail.from}" doc:name="Envoyer l'alerte"
+                        subject="#['[MediLink] Rejet CNAM du bordereau ' ++ vars.reponse.bordereauId]">
+                <email:to-addresses>
+                    <email:to-address value="${mail.to}" />
+                </email:to-addresses>
+                <email:body contentType="text/plain">
+                    <email:content><![CDATA[#[output text/plain --- "Bonjour,\n\n"
+                        ++ "La CNAM a rejete le bordereau " ++ vars.reponse.bordereauId ++ ".\n"
+                        ++ "Motif : " ++ (vars.reponse.motif default "non precise") ++ "\n"
+                        ++ "Recu le : " ++ (now() as String {format: "yyyy-MM-dd HH:mm"}) ++ "\n\n"
+                        ++ "Action : traiter la tache \"Corriger le rejet\" dans Camunda Tasklist (groupe facturation).\n"
+                        ++ "Le bordereau corrige sera renvoye a la CNAM avec la version suivante.\n\n"
+                        ++ "ESB Gestion - MediLink"]]]></email:content>
+                </email:body>
+            </email:send>
+            <set-variable variableName="alerteEmail" value="#[true]" doc:name="alerteEmail = true" />
+            <logger level="INFO" doc:name="Log e-mail" message="#['E-mail de rejet envoye a ' ++ p('mail.to')]" />
+            <error-handler>
+                <on-error-continue type="ANY" doc:name="Ne pas bloquer">
+                    <logger level="ERROR" doc:name="Log echec" message="#['E-mail de rejet non envoye : ' ++ (error.description default '')]" />
+                </on-error-continue>
+            </error-handler>
+        </try>
+    </sub-flow>
+
+</mule>

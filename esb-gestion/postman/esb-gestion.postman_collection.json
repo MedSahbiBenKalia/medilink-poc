@@ -1,0 +1,670 @@
+{
+  "info": {
+    "name": "MediLink - ESB Gestion (tache 7)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Flux de l'ESB Gestion (processus 1). Base de donnees Gestion vide au depart : FAC-0001, FAC-0002... sont crees dans l'ordre. Lancer les dossiers dans l'ordre."
+  },
+  "variable": [
+    {
+      "key": "esbGestion",
+      "value": "http://localhost:8082/esb-gestion"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Sante",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{esbGestion}}/health",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Facturation exposee au workflow",
+      "item": [
+        {
+          "name": "Creer facture nominale (IPG-0001, 1200 DT)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/factures",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "factures"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ipg\": \"IPG-0001\",\n  \"sejourId\": \"SEJ-0001\",\n  \"dateSortie\": \"2026-12-12\",\n  \"numeroAssure\": \"CN-100001\",\n  \"organisme\": \"CNAM\",\n  \"actes\": [\n    {\n      \"codeActe\": \"CHIR-A\",\n      \"quantite\": 1,\n      \"prixUnitaire\": 800.0\n    },\n    {\n      \"codeActe\": \"NUIT\",\n      \"quantite\": 2,\n      \"prixUnitaire\": 200.0\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const f = pm.response.json();",
+                  "pm.test(\"1200 DT, 80/20, pas de controle\", () => { pm.expect(f.montantTotal).to.eql(1200); pm.expect(f.partOrganisme).to.eql(960); pm.expect(f.aControler).to.eql(false); });",
+                  "pm.collectionVariables.set(\"factureNominale\", f.factureId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lire la facture",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{esbGestion}}/factures/{{factureNominale}}",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "factures",
+                "{{factureNominale}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Encaisser la part patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/factures/{{factureNominale}}/encaissement",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "factures",
+                "{{factureNominale}}",
+                "encaissement"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"montant\": 240.0\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"ENCAISSEE\", () => pm.expect(pm.response.json().statut).to.eql(\"ENCAISSEE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Creer facture a controler (IPG-0003, 4500 DT)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/factures",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "factures"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ipg\": \"IPG-0003\",\n  \"sejourId\": \"SEJ-0002\",\n  \"dateSortie\": \"2026-12-12\",\n  \"numeroAssure\": \"ST-300003\",\n  \"organisme\": \"STAR\",\n  \"actes\": [\n    {\n      \"codeActe\": \"CHIR-B\",\n      \"quantite\": 1\n    },\n    {\n      \"codeActe\": \"NUIT\",\n      \"quantite\": 5\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const f = pm.response.json();",
+                  "pm.test(\"aControler = true\", () => pm.expect(f.aControler).to.eql(true));",
+                  "pm.collectionVariables.set(\"factureControle\", f.factureId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Controle de la facture (VALIDEE)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/factures/{{factureControle}}/controle",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "factures",
+                "{{factureControle}}",
+                "controle"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"VALIDEE\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Facture inconnue -> 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{esbGestion}}/factures/FAC-9999",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "factures",
+                "FAC-9999"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Bordereau CNAM (JSON -> XML, Until Successful)",
+      "item": [
+        {
+          "name": "Creer facture rejet CNAM (IPG-0004)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/factures",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "factures"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ipg\": \"IPG-0004\",\n  \"sejourId\": \"SEJ-0003\",\n  \"dateSortie\": \"2026-12-12\",\n  \"numeroAssure\": \"CN-100004\",\n  \"organisme\": \"CNAM\",\n  \"actes\": [\n    {\n      \"codeActe\": \"CONS\",\n      \"quantite\": 1\n    },\n    {\n      \"codeActe\": \"RADIO\",\n      \"quantite\": 1\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"factureRejet\", pm.response.json().factureId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bordereau nominal -> portail",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/bordereaux",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "bordereaux"
+              ]
+            },
+            "description": "Eteindre le portail CNAM avant l'envoi puis le rallumer : l'ESB reessaie (5 essais, 10 s).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"factureId\": \"{{factureNominale}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"envoye en version 1\", () => { pm.expect(b.statut).to.eql(\"ENVOYE\"); pm.expect(b.version).to.eql(1); });",
+                  "pm.collectionVariables.set(\"bordereauNominal\", b.bordereauId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bordereau rejet -> portail (v1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/bordereaux",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "bordereaux"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"factureId\": \"{{factureRejet}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"bordereauRejet\", pm.response.json().bordereauId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bordereau deja cree -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/bordereaux",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "bordereaux"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"factureId\": \"{{factureNominale}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Corriger le bordereau rejete -> portail (v2)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/bordereaux/{{bordereauRejet}}/correction",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "bordereaux",
+                "{{bordereauRejet}}",
+                "correction"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"version 2\", () => pm.expect(pm.response.json().version).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Reponse CNAM -> Camunda (+ e-mail)",
+      "item": [
+        {
+          "name": "Reponse ACCEPTE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/cnam/reponses",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "cnam",
+                "reponses"
+              ]
+            },
+            "description": "Le processus 1 doit attendre le message reponseCnam pour ce bordereauId, sinon 502 apres les essais.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bordereauId\": \"{{bordereauNominal}}\",\n  \"decision\": \"ACCEPTE\",\n  \"motif\": null\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reponse REJETE (e-mail Mailpit)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/cnam/reponses",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "cnam",
+                "reponses"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bordereauId\": \"{{bordereauRejet}}\",\n  \"decision\": \"REJETE\",\n  \"motif\": \"Code acte invalide\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"alerte e-mail envoyee\", () => pm.expect(pm.response.json().alerteEmail).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Decision invalide -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/cnam/reponses",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "cnam",
+                "reponses"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bordereauId\": \"BRD-0001\",\n  \"decision\": \"PEUT-ETRE\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Adaptateur Sage",
+      "item": [
+        {
+          "name": "Ecrire la facture dans Sage",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/sage/factures",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "sage",
+                "factures"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"factureId\": \"{{factureNominale}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"IPG -> code client\", () => pm.expect(pm.response.json().codeClient).to.eql(\"CLI-0001\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "factureId manquant -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/sage/factures",
+              "host": [
+                "{{esbGestion}}"
+              ],
+              "path": [
+                "sage",
+                "factures"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Flux 1 - Exposer le Service Facturation au workflow (Camunda).
+  Camunda ne connait que l'ESB : il n'a ni l'adresse ni le format du Service Facturation.
+  Les codes HTTP de Facturation (201, 400, 404, 409) sont renvoyes tels quels.
+-->
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd">
+
+    <!-- POST /esb-gestion/factures : SortieValidee + numeroAssure, organisme -> facture -->
+    <flow name="facturation-creer-facture">
+        <http:listener config-ref="Listener_ESB_Gestion" path="/factures" allowedMethods="POST" doc:name="POST /factures">
+            <http:response statusCode="#[vars.httpStatus default 200]" />
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body><![CDATA[#[output application/json --- { error: error.description default "Erreur interne" }]]]></http:body>
+            </http:error-response>
+        </http:listener>
+        <logger level="INFO" doc:name="Log entree" message="#['Creation facture : ipg=' ++ (payload.ipg default '?') ++ ', sejourId=' ++ (payload.sejourId default '?')]" />
+        <set-variable variableName="methode" value="POST" doc:name="methode" />
+        <set-variable variableName="chemin" value="/factures" doc:name="chemin" />
+        <flow-ref name="appeler-facturation" doc:name="Service Facturation" />
+        <logger level="INFO" doc:name="Log sortie" message="#['Facture ' ++ (payload.factureId default '?') ++ ' : ' ++ (payload.montantTotal default '?') ++ ' DT, aControler=' ++ (payload.aControler default '?')]" />
+    </flow>
+
+    <!-- GET /esb-gestion/factures/{factureId} -->
+    <flow name="facturation-lire-facture">
+        <http:listener config-ref="Listener_ESB_Gestion" path="/factures/{factureId}" allowedMethods="GET" doc:name="GET /factures/{factureId}">
+            <http:response statusCode="#[vars.httpStatus default 200]" />
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body><![CDATA[#[output application/json --- { error: error.description default "Erreur interne" }]]]></http:body>
+            </http:error-response>
+        </http:listener>
+        <set-variable variableName="methode" value="GET" doc:name="methode" />
+        <set-variable variableName="chemin" value="#['/factures/' ++ attributes.uriParams.factureId]" doc:name="chemin" />
+        <flow-ref name="appeler-facturation" doc:name="Service Facturation" />
+    </flow>
+
+    <!-- POST /esb-gestion/factures/{factureId}/encaissement : { "montant": 240.000 } -->
+    <flow name="facturation-encaissement">
+        <http:listener config-ref="Listener_ESB_Gestion" path="/factures/{factureId}/encaissement" allowedMethods="POST" doc:name="POST /factures/{factureId}/encaissement">
+            <http:response statusCode="#[vars.httpStatus default 200]" />
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body><![CDATA[#[output application/json --- { error: error.description default "Erreur interne" }]]]></http:body>
+            </http:error-response>
+        </http:listener>
+        <set-variable variableName="methode" value="POST" doc:name="methode" />
+        <set-variable variableName="chemin" value="#['/factures/' ++ attributes.uriParams.factureId ++ '/encaissement']" doc:name="chemin" />
+        <flow-ref name="appeler-facturation" doc:name="Service Facturation" />
+    </flow>
+
+    <!-- PUT /esb-gestion/factures/{factureId}/controle : { "decision": "VALIDEE" | "REFUSEE" } -->
+    <flow name="facturation-controle">
+        <http:listener config-ref="Listener_ESB_Gestion" path="/factures/{factureId}/controle" allowedMethods="PUT" doc:name="PUT /factures/{factureId}/controle">
+            <http:response statusCode="#[vars.httpStatus default 200]" />
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body><![CDATA[#[output application/json --- { error: error.description default "Erreur interne" }]]]></http:body>
+            </http:error-response>
+        </http:listener>
+        <set-variable variableName="methode" value="PUT" doc:name="methode" />
+        <set-variable variableName="chemin" value="#['/factures/' ++ attributes.uriParams.factureId ++ '/controle']" doc:name="chemin" />
+        <flow-ref name="appeler-facturation" doc:name="Service Facturation" />
+    </flow>
+
+    <!--
+      Appel commun au Service Facturation.
+      Entree : vars.methode, vars.chemin, payload (corps JSON).
+      Sortie : payload = reponse JSON, vars.httpStatus = code de Facturation.
+      Un code >= 400 leve APP:ERREUR_FACTURATION (meme code renvoye a l'appelant).
+    -->
+    <sub-flow name="appeler-facturation">
+        <http:request config-ref="Requete_Facturation" method="#[vars.methode]" path="#[vars.chemin]" doc:name="Appel Facturation">
+            <http:response-validator>
+                <http:success-status-code-validator values="0..599" />
+            </http:response-validator>
+        </http:request>
+        <set-variable variableName="statutFacturation" value="#[attributes.statusCode]" doc:name="statutFacturation" />
+        <choice doc:name="Erreur Facturation ?">
+            <when expression="#[vars.statutFacturation >= 400]">
+                <raise-error type="APP:ERREUR_FACTURATION" doc:name="APP:ERREUR_FACTURATION"
+                             description="#[if (payload is Object) (payload.error default 'Erreur du service Facturation') else 'Erreur du service Facturation']" />
+            </when>
+        </choice>
+        <set-variable variableName="httpStatus" value="#[vars.statutFacturation]" doc:name="httpStatus" />
+    </sub-flow>
+
+    <!-- GET /esb-gestion/health : utilise par le test reseau et Kong -->
+    <flow name="sante">
+        <http:listener config-ref="Listener_ESB_Gestion" path="/health" allowedMethods="GET" doc:name="GET /health" />
+        <set-payload value='#[output application/json --- { status: "UP", service: "esb-gestion", env: p("env") }]' doc:name="UP" />
+    </flow>
+
+</mule>

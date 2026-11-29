@@ -1,0 +1,137 @@
+=== ESB Gestion - tests d'integration 2026-11-29 13:50 ===
+Pile : Mule 4.9 CE, Service Facturation (branche feat/task4-services-gestion), PostgreSQL (infra/), portail CNAM Mockoon de T5 (feature/tache5-mocks, callback vers l'ESB, latence 3 s), Camunda 7.22, Mailpit
+
+######## 1. Nominal IPG-0001 : facture, encaissement, bordereau, reponse CNAM automatique, Sage
+>>> POST /factures {"ipg":"IPG-0001","sejourId":"SEJ-0001","dateSortie":"2026-12-12","numeroAssure":"CN-100001","organisme":"CNAM","actes":[{"codeActe":"CHIR-A","quantite":1,"prixUnitaire":800.000},{"codeActe":"NUIT","quantite":2,"prixUnitaire":200.000}]}
+{"factureId":"FAC-0001","ipg":"IPG-0001","sejourId":"SEJ-0001","montantTotal":1200,"partOrganisme":960,"partPatient":240,"aControler":false,"anomalie":null}
+<<< HTTP 201
+>>> POST /factures/FAC-0001/encaissement {"montant":240.000}
+{"factureId":"FAC-0001","montantEncaisse":240,"resteAPayer":0,"statut":"ENCAISSEE"}
+<<< HTTP 201
+camunda instance 7f957f4f-ebf3-11f1-bf03-9247aee682e7
+>>> POST /bordereaux {"factureId":"FAC-0001"}
+{
+  "bordereauId": "BRD-0001",
+  "version": 1,
+  "factureId": "FAC-0001",
+  "ipg": "IPG-0001",
+  "statut": "ENVOYE",
+  "reponsePortail": 202
+}
+<<< HTTP 201
+taches: ['Paiement CNAM']
+decisionCnam (historique): ['ACCEPTE']
+>>> POST /sage/factures {"factureId":"FAC-0001"}
+{
+  "factureId": "FAC-0001",
+  "codeClient": "CLI-0001",
+  "fichier": "factures.csv",
+  "ligne": "CLI-0001;IPG-0001;FAC-0001;2026-12-12;1200.000;240.000;960.000;ACCEPTEE"
+}
+<<< HTTP 201
+--- sage/import/factures.csv (dossier absent au depart) :
+codeClient;ipg;numeroFacture;date;montantTotal;partPatient;partOrganisme;statut
+CLI-0001;IPG-0001;FAC-0001;2026-12-12;1200.000;240.000;960.000;ACCEPTEE
+
+######## 2. Facture a controler IPG-0003 (4500 DT)
+>>> POST /factures {"ipg":"IPG-0003","sejourId":"SEJ-0002","dateSortie":"2026-12-12","numeroAssure":"ST-300003","organisme":"STAR","actes":[{"codeActe":"CHIR-B","quantite":1},{"codeActe":"NUIT","quantite":5}]}
+{"factureId":"FAC-0002","ipg":"IPG-0003","sejourId":"SEJ-0002","montantTotal":4500,"partOrganisme":3600,"partPatient":900,"aControler":true,"anomalie":"Montant superieur a 3000 DT"}
+<<< HTTP 201
+>>> PUT /factures/FAC-0002/controle {"decision":"VALIDEE"}
+{"factureId":"FAC-0002","ipg":"IPG-0003","sejourId":"SEJ-0002","montantTotal":4500,"partOrganisme":3600,"partPatient":900,"aControler":false,"anomalie":"Montant superieur a 3000 DT","statut":"VALIDEE"}
+<<< HTTP 200
+
+######## 3. Rejet CNAM IPG-0004 : v1 rejetee, e-mail, correction, v2 acceptee
+>>> POST /factures {"ipg":"IPG-0004","sejourId":"SEJ-0003","dateSortie":"2026-12-12","numeroAssure":"CN-100004","organisme":"CNAM","actes":[{"codeActe":"CONS","quantite":1},{"codeActe":"RADIO","quantite":1}]}
+{"factureId":"FAC-0003","ipg":"IPG-0004","sejourId":"SEJ-0003","montantTotal":170,"partOrganisme":136,"partPatient":34,"aControler":false,"anomalie":null}
+<<< HTTP 201
+camunda instance 83a64cad-ebf3-11f1-bf03-9247aee682e7
+>>> POST /bordereaux {"factureId":"FAC-0003"}
+{
+  "bordereauId": "BRD-0002",
+  "version": 1,
+  "factureId": "FAC-0003",
+  "ipg": "IPG-0004",
+  "statut": "ENVOYE",
+  "reponsePortail": 202
+}
+<<< HTTP 201
+taches: ['Corriger le rejet']
+decisionCnam (historique): ['ACCEPTE', 'REJETE']
+Mailpit : facturation@medilink.tn | [MediLink] Rejet CNAM du bordereau BRD-0002
+Tache Camunda 'Corriger le rejet' completee
+>>> PUT /bordereaux/BRD-0002/correction 
+{
+  "bordereauId": "BRD-0002",
+  "version": 2,
+  "factureId": "FAC-0003",
+  "ipg": "IPG-0004",
+  "statut": "ENVOYE",
+  "reponsePortail": 202
+}
+<<< HTTP 200
+taches: ['Paiement CNAM']
+decisionCnam (historique): ['ACCEPTE', 'ACCEPTE']
+
+######## 4. Until Successful : portail eteint, rallume pendant les essais
+debut 13:51:08
+>>> POST /bordereaux {"factureId":"FAC-0004"}
+[portail rallume a 13:51:13]
+{
+  "bordereauId": "BRD-0003",
+  "version": 1,
+  "factureId": "FAC-0004",
+  "ipg": "IPG-0001",
+  "statut": "ENVOYE",
+  "reponsePortail": 202
+}
+<<< HTTP 201
+fin 13:51:15
+
+######## 5. Portail eteint pour de bon : 502 apres 5 essais
+>>> POST /bordereaux {"factureId":"FAC-0005"}
+{
+  "error": "HTTP POST on resource 'http://portail:8103/portail/bordereaux' failed: Couldn't resolve address."
+}
+<<< HTTP 502
+essais journalises : 5
+
+######## 6. Reponse CNAM arrivee avant que Camunda attende (processus demarre 4 s apres)
+>>> POST /cnam/reponses {"bordereauId":"BRD-0050","decision":"ACCEPTE","motif":null}
+camunda instance ab200b13-ebf3-11f1-bf03-9247aee682e7
+{
+  "bordereauId": "BRD-0050",
+  "decision": "ACCEPTE",
+  "messageCamunda": "reponseCnam",
+  "alerteEmail": false
+}
+<<< HTTP 200
+taches: ['Paiement CNAM']
+decisionCnam (historique): ['ACCEPTE', 'ACCEPTE', 'ACCEPTE']
+
+######## 7. Erreurs
+>>> GET /factures/FAC-9999 
+{
+  "error": "Facture introuvable : FAC-9999"
+}
+<<< HTTP 404
+>>> POST /bordereaux {}
+{
+  "error": "factureId requis"
+}
+<<< HTTP 400
+>>> POST /bordereaux {"factureId":"FAC-0001"}
+{
+  "error": "Bordereau deja cree pour FAC-0001 : BRD-0001"
+}
+<<< HTTP 409
+>>> POST /cnam/reponses {"bordereauId":"BRD-0001","decision":"PEUT-ETRE"}
+{
+  "error": "bordereauId requis et decision = ACCEPTE ou REJETE"
+}
+<<< HTTP 400
+>>> GET /factures/FAC-0001 
+{
+  "error": "HTTP GET on resource 'http://facturation:8095/factures/FAC-0001' failed: No route to host."
+}
+<<< HTTP 503

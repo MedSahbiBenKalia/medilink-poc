@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Flux 2 - Bordereau CNAM : Facturation (JSON) -> XML CNAM -> faux portail CNAM.
+  Until Successful : si le portail est eteint, l'ESB reessaie (garantie de livraison).
+-->
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+    <!-- POST /esb-gestion/bordereaux : { "factureId": "FAC-0001" } -> bordereau version 1 envoye -->
+    <flow name="bordereau-creer-et-envoyer">
+        <http:listener config-ref="Listener_ESB_Gestion" path="/bordereaux" allowedMethods="POST" doc:name="POST /bordereaux">
+            <http:response statusCode="#[vars.httpStatus default 200]" />
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body><![CDATA[#[output application/json --- { error: error.description default "Erreur interne" }]]]></http:body>
+            </http:error-response>
+        </http:listener>
+        <choice doc:name="factureId present ?">
+            <when expression="#[!(payload is Object) or isEmpty(payload.factureId)]">
+                <raise-error type="APP:REQUETE_INVALIDE" description="factureId requis" doc:name="400" />
+            </when>
+        </choice>
+        <logger level="INFO" doc:name="Log entree" message="#['Bordereau demande pour la facture ' ++ payload.factureId]" />
+        <set-variable variableName="methode" value="POST" doc:name="methode" />
+        <set-variable variableName="chemin" value="/bordereaux" doc:name="chemin" />
+        <set-payload value='#[output application/json --- { factureId: payload.factureId }]' doc:name="Corps Facturation" />
+        <flow-ref name="appeler-facturation" doc:name="Facturation : creer le bordereau" />
+        <flow-ref name="envoyer-bordereau-portail" doc:name="Envoyer au portail CNAM" />
+    </flow>
+
+    <!--
+      PUT /esb-gestion/bordereaux/{bordereauId}/correction : apres un rejet CNAM.
+      Corps optionnel { "actes": [...] } (la facture est alors recalculee par Facturation).
+      Facturation incremente la version, puis le bordereau corrige est renvoye au portail.
+    -->
+    <flow name="bordereau-corriger-et-renvoyer">
+        <http:listener config-ref="Listener_ESB_Gestion" path="/bordereaux/{bordereauId}/correction" allowedMethods="PUT" doc:name="PUT /bordereaux/{bordereauId}/correction">
+            <http:response statusCode="#[vars.httpStatus default 200]" />
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body><![CDATA[#[output application/json --- { error: error.description default "Erreur interne" }]]]></http:body>
+            </http:error-response>
+        </http:listener>
+        <logger level="INFO" doc:name="Log entree" message="#['Correction du bordereau ' ++ attributes.uriParams.bordereauId]" />
+        <set-variable variableName="methode" value="PUT" doc:name="methode" />
+        <set-variable variableName="chemin" value="#['/bordereaux/' ++ attributes.uriParams.bordereauId ++ '/correction']" doc:name="chemin" />
+        <set-payload value='#[output application/json --- if (payload is Object) payload else {}]' doc:name="Corps Facturation" />
+        <flow-ref name="appeler-facturation" doc:name="Facturation : corriger le bordereau" />
+        <flow-ref name="envoyer-bordereau-portail" doc:name="Renvoyer au portail CNAM" />
+    </flow>
+
+    <!--
+      Entree : payload = bordereau JSON de Facturation.
+      Sortie : payload = { bordereauId, version, factureId, ipg, statut: "ENVOYE", reponsePortail }.
+    -->
+    <sub-flow name="envoyer-bordereau-portail">
+        <set-variable variableName="bordereau" value="#[output application/java --- payload]" doc:name="bordereau" />
+        <ee:transform doc:name="JSON vers XML CNAM">
+            <ee:message>
+                <ee:set-payload resource="dwl/bordereau-xml.dwl" />
+            </ee:message>
+        </ee:transform>
+        <logger level="INFO" doc:name="Log XML" message="#['Bordereau XML pret :\n' ++ write(payload, 'application/xml')]" />
+        <until-successful maxRetries="${portail.maxRetries}" millisBetweenRetries="${portail.retryMillis}" doc:name="Until Successful (garantie de livraison)">
+            <logger level="INFO" doc:name="Log essai" message="#['Envoi du bordereau ' ++ vars.bordereau.bordereauId ++ ' v' ++ (vars.bordereau.version as String) ++ ' au portail CNAM']" />
+            <http:request config-ref="Requete_Portail_CNAM" method="POST" path="${portail.path}" doc:name="POST portail CNAM">
+                <http:headers><![CDATA[#[if (isEmpty(p('portail.user'))) {}
+                    else { Authorization: 'Basic ' ++ dw::core::Binaries::toBase64((p('portail.user') ++ ':' ++ p('portail.password')) as Binary {encoding: 'UTF-8'}) }]]]></http:headers>
+            </http:request>
+        </until-successful>
+        <logger level="INFO" doc:name="Log accuse" message="#['Portail CNAM : HTTP ' ++ (attributes.statusCode as String) ++ ' pour ' ++ vars.bordereau.bordereauId]" />
+        <set-variable variableName="httpStatus" value="#[if (vars.statutFacturation == 201) 201 else 200]" doc:name="httpStatus" />
+        <set-payload doc:name="Reponse" value='#[output application/json --- {
+            bordereauId: vars.bordereau.bordereauId,
+            version: vars.bordereau.version,
+            factureId: vars.bordereau.factureId,
+            ipg: vars.bordereau.ipg,
+            statut: "ENVOYE",
+            reponsePortail: attributes.statusCode
+        }]' />
+    </sub-flow>
+
+</mule>

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ESB Gestion - configuration globale.
+  Aucune IP ni aucun port ici : tout vient de config-${env}.yaml (env = demo par defaut).
+  Lancer en local (plan B) : argument -M-Denv=local
+-->
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:file="http://www.mulesoft.org/schema/mule/file"
+      xmlns:sftp="http://www.mulesoft.org/schema/mule/sftp"
+      xmlns:email="http://www.mulesoft.org/schema/mule/email"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/file http://www.mulesoft.org/schema/mule/file/current/mule-file.xsd
+        http://www.mulesoft.org/schema/mule/sftp http://www.mulesoft.org/schema/mule/sftp/current/mule-sftp.xsd
+        http://www.mulesoft.org/schema/mule/email http://www.mulesoft.org/schema/mule/email/current/mule-email.xsd">
+
+    <!-- Choix du fichier de configuration : demo (PC du jour J), local (plan B), distant (mocks T5 via ngrok/SFTP) -->
+    <global-property doc:name="Environnement" name="env" value="demo" />
+    <configuration-properties doc:name="Proprietes" file="config-${env}.yaml" />
+
+    <!-- Point d'entree de l'ESB : http://<PC3>:8082/esb-gestion/... -->
+    <http:listener-config name="Listener_ESB_Gestion" doc:name="Listener ESB Gestion" basePath="${http.basePath}">
+        <http:listener-connection host="${http.host}" port="${http.port}" />
+    </http:listener-config>
+
+    <!-- Service Facturation (tache 4, PC3) -->
+    <http:request-config name="Requete_Facturation" doc:name="Service Facturation">
+        <http:request-connection protocol="${facturation.protocol}" host="${facturation.host}" port="${facturation.port}" />
+    </http:request-config>
+
+    <!-- Faux portail CNAM (tache 5, PC5) -->
+    <http:request-config name="Requete_Portail_CNAM" doc:name="Portail CNAM" responseTimeout="${portail.timeoutMillis}">
+        <http:request-connection protocol="${portail.protocol}" host="${portail.host}" port="${portail.port}" />
+    </http:request-config>
+
+    <!-- Camunda 7 (PC1) -->
+    <http:request-config name="Requete_Camunda" doc:name="Camunda REST" basePath="${camunda.basePath}">
+        <http:request-connection protocol="${camunda.protocol}" host="${camunda.host}" port="${camunda.port}" />
+    </http:request-config>
+
+    <!-- Mailpit (PC4) : alertes de rejet -->
+    <email:smtp-config name="SMTP_Mailpit" doc:name="SMTP Mailpit">
+        <email:smtp-connection host="${mail.host}" port="${mail.port}" />
+    </email:smtp-config>
+
+    <!-- Dossier Sage : dossier local ou partage reseau (sage.mode = file). Le chemin complet est construit dans sage.xml -->
+    <file:config name="Dossier_Sage" doc:name="Dossier Sage (File)">
+        <file:connection />
+    </file:config>
+
+    <!-- Dossier Sage sur le PC T5 via SFTP (sage.mode = sftp) -->
+    <sftp:config name="SFTP_Sage" doc:name="Dossier Sage (SFTP)">
+        <sftp:connection host="${sage.sftp.host}" port="${sage.sftp.port}" username="${sage.sftp.user}"
+                         password="${sage.sftp.password}" workingDir="/"
+                         knownHostsFile="${sage.sftp.knownHostsFile}" />
+    </sftp:config>
+
+    <!--
+      Gestion d'erreurs commune : transforme chaque type d'erreur en code HTTP + { "error": "..." }.
+      vars.httpStatus est relu par l'error-response de chaque listener.
+    -->
+    <error-handler name="Erreurs_ESB_Gestion" doc:name="Erreurs ESB Gestion">
+        <on-error-propagate type="APP:REQUETE_INVALIDE" doc:name="400">
+            <set-variable variableName="httpStatus" value="400" />
+            <logger level="WARN" message="#['Requete invalide : ' ++ (error.description default '')]" />
+        </on-error-propagate>
+        <on-error-propagate type="APP:ERREUR_FACTURATION" doc:name="Erreur renvoyee par Facturation">
+            <set-variable variableName="httpStatus" value="#[vars.statutFacturation default 502]" />
+            <logger level="WARN" message="#['Facturation a repondu ' ++ ((vars.statutFacturation default 502) as String) ++ ' : ' ++ (error.description default '')]" />
+        </on-error-propagate>
+        <on-error-propagate type="MULE:RETRY_EXHAUSTED" doc:name="502 apres tous les essais">
+            <set-variable variableName="httpStatus" value="502" />
+            <logger level="ERROR" message="#['Abandon apres tous les essais : ' ++ (error.description default '')]" />
+        </on-error-propagate>
+        <on-error-propagate type="HTTP:CONNECTIVITY, HTTP:TIMEOUT, HTTP:SERVICE_UNAVAILABLE" doc:name="503 service injoignable">
+            <set-variable variableName="httpStatus" value="503" />
+            <logger level="ERROR" message="#['Service injoignable : ' ++ (error.description default '')]" />
+        </on-error-propagate>
+        <on-error-propagate type="ANY" doc:name="500">
+            <set-variable variableName="httpStatus" value="500" />
+            <logger level="ERROR" message="#['Erreur ' ++ (error.errorType.namespace default '') ++ ':' ++ (error.errorType.identifier default '') ++ ' : ' ++ (error.description default '')]" />
+        </on-error-propagate>
+    </error-handler>
+
+    <configuration doc:name="Configuration" defaultErrorHandler-ref="Erreurs_ESB_Gestion" />
+
+</mule>

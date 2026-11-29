@@ -1,0 +1,56 @@
+# Jour J, demo multi-PC (IP de interfaces.md section 1). Profil par defaut.
+# Seul fichier a modifier si une IP change.
+http:
+  host: "0.0.0.0"
+  port: "8082"
+  basePath: "/esb-gestion"
+
+facturation:            # meme PC (PC3)
+  protocol: "HTTP"
+  host: "localhost"
+  port: "8095"
+
+portail:                # faux portail CNAM (PC5)
+  protocol: "HTTP"
+  host: "192.168.1.15"
+  port: "8103"
+  path: "/portail/bordereaux"
+  user: ""              # Basic auth seulement si renseigne
+  password: ""
+  maxRetries: "4"       # 1 envoi + 4 relances = 5 essais
+  retryMillis: "10000"  # 10 s entre deux essais
+  timeoutMillis: "10000"
+
+camunda:                # PC1
+  protocol: "HTTP"
+  host: "192.168.1.11"
+  port: "8080"
+  basePath: "/engine-rest"
+  user: ""
+  password: ""
+  maxRetries: "5"
+  retryMillis: "3000"
+
+mail:                   # Mailpit (PC4)
+  host: "192.168.1.14"
+  port: "1025"
+  from: "esb-gestion@medilink.tn"
+  to: "facturation@medilink.tn"
+
+cnam:
+  clinique: "MEDILINK-TUNIS"
+
+sage:
+  mode: "file"          # file = dossier local ou partage reseau ; sftp = PC T5 via Tailscale
+  fichierFactures: "factures.csv"
+  statutParDefaut: "ACCEPTEE"
+  timezone: "Africa/Tunis"
+  file:
+    dir: "C:/medilink/sage/import"   # ou le partage SMB du PC5, ex. //192.168.1.15/sage/import
+  sftp:
+    host: "192.168.1.15"
+    port: "22"
+    user: "medilink"
+    password: ""
+    dir: "/sage/import"
+    knownHostsFile: ""
