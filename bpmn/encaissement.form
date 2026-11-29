@@ -1,0 +1,14 @@
+{
+  "components": [
+    { "key": "factureId", "label": "Facture", "type": "textfield", "disabled": true },
+    { "key": "partPatient", "label": "Part patient (DT)", "type": "number", "disabled": true },
+    { "key": "montantEncaisse", "label": "Montant encaisse", "type": "number", "validate": { "required": true } },
+    { "key": "moyenPaiement", "label": "Moyen de paiement", "type": "select", "values": [
+      { "label": "Especes", "value": "ESPECES" },
+      { "label": "Carte", "value": "CARTE" },
+      { "label": "Cheque", "value": "CHEQUE" }
+    ], "validate": { "required": true } }
+  ],
+  "type": "default",
+  "id": "encaissement"
+}

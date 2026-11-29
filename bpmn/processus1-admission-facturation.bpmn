@@ -1,0 +1,412 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_processus1"
+                  targetNamespace="http://medilink.tn/bpmn"
+                  exporter="Camunda Modeler"
+                  exporterVersion="5.x">
+  <bpmn:process id="processus1-admission-facturation" name="Processus 1 - Admission et facturation" isExecutable="true" camunda:historyTimeToLive="180">
+    <bpmn:startEvent id="StartAdmission" name="Admission par l'accueil" camunda:formKey="camunda-forms:deployment:accueil.form">
+      <bpmn:outgoing>Flow_Start_Droits</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:serviceTask id="VerifierDroits" name="Verifier les droits">
+      <bpmn:extensionElements>
+        <camunda:connector>
+          <camunda:connectorId>http-connector</camunda:connectorId>
+          <camunda:inputOutput>
+            <camunda:inputParameter name="method">POST</camunda:inputParameter>
+            <camunda:inputParameter name="url">${esbSoinsUrl}/droits</camunda:inputParameter>
+            <camunda:inputParameter name="headers">
+              <camunda:map>
+                <camunda:entry key="Content-Type">application/json</camunda:entry>
+                <camunda:entry key="Accept">application/json</camunda:entry>
+              </camunda:map>
+            </camunda:inputParameter>
+            <camunda:inputParameter name="payload">${S('{}').prop('numeroAssure', numeroAssure).prop('typeCouverture', typeCouverture).prop('assureur', assureur).toString()}</camunda:inputParameter>
+            <camunda:outputParameter name="droitsResponse">${response}</camunda:outputParameter>
+            <camunda:outputParameter name="droitsValides">${S(droitsResponse).prop("droitsValides").boolValue()}</camunda:outputParameter>
+            <camunda:outputParameter name="motifDroits">${S(droitsResponse).prop("motif").value()}</camunda:outputParameter>
+            <camunda:outputParameter name="accordId">${S(droitsResponse).prop("accordId").value()}</camunda:outputParameter>
+          </camunda:inputOutput>
+        </camunda:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Start_Droits</bpmn:incoming>
+      <bpmn:incoming>Flow_AfterRegularisation</bpmn:incoming>
+      <bpmn:outgoing>Flow_Droits_Gateway</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="DroitsGateway" name="Droits valides ?">
+      <bpmn:incoming>Flow_Droits_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_Droits_Oui</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Droits_Non</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="RegulariserDroits" name="Regulariser les droits" camunda:candidateGroups="accueil" camunda:formKey="camunda-forms:deployment:regularisation.form">
+      <bpmn:incoming>Flow_Droits_Non</bpmn:incoming>
+      <bpmn:outgoing>Flow_Regularisation_Decision</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="RegularisationGateway" name="Regularisation acceptee ?">
+      <bpmn:incoming>Flow_Regularisation_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_Regularisation_Acceptee</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Regularisation_Refusee</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="RegulariserCouverture" name="Regulariser la prise en charge">
+      <bpmn:extensionElements>
+        <camunda:connector>
+          <camunda:connectorId>http-connector</camunda:connectorId>
+          <camunda:inputOutput>
+            <camunda:inputParameter name="method">PUT</camunda:inputParameter>
+            <camunda:inputParameter name="url">${couvertureUrl}/${ipg}</camunda:inputParameter>
+            <camunda:inputParameter name="headers">
+              <camunda:map>
+                <camunda:entry key="Content-Type">application/json</camunda:entry>
+              </camunda:map>
+            </camunda:inputParameter>
+            <camunda:inputParameter name="payload">${S('{}').prop('ipg', ipg).prop('droitsValides', droitsRegularises).prop('accordId', accordId).toString()}</camunda:inputParameter>
+            <camunda:outputParameter name="droitsValides">${droitsRegularises}</camunda:outputParameter>
+          </camunda:inputOutput>
+        </camunda:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Regularisation_Acceptee</bpmn:incoming>
+      <bpmn:outgoing>Flow_AfterRegularisation</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:userTask id="OuvrirSejour" name="Ouvrir le sejour" camunda:candidateGroups="accueil" camunda:formKey="camunda-forms:deployment:ouverture-sejour.form">
+      <bpmn:incoming>Flow_Droits_Oui</bpmn:incoming>
+      <bpmn:outgoing>Flow_Ouvrir_Sejour_Service</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="CreerSejour" name="Creer le sejour">
+      <bpmn:extensionElements>
+        <camunda:connector>
+          <camunda:connectorId>http-connector</camunda:connectorId>
+          <camunda:inputOutput>
+            <camunda:inputParameter name="method">POST</camunda:inputParameter>
+            <camunda:inputParameter name="url">${sejourUrl}/sejours</camunda:inputParameter>
+            <camunda:inputParameter name="headers">
+              <camunda:map>
+                <camunda:entry key="Content-Type">application/json</camunda:entry>
+                <camunda:entry key="Accept">application/json</camunda:entry>
+              </camunda:map>
+            </camunda:inputParameter>
+            <camunda:inputParameter name="payload">${S('{}').prop('ipg', ipg).prop('service', serviceSejour).prop('litId', litId).toString()}</camunda:inputParameter>
+            <camunda:outputParameter name="sejourResponse">${response}</camunda:outputParameter>
+            <camunda:outputParameter name="sejourId">${S(sejourResponse).prop("sejourId").stringValue()}</camunda:outputParameter>
+            <camunda:outputParameter name="dateEntree">${S(sejourResponse).prop("dateEntree").stringValue()}</camunda:outputParameter>
+          </camunda:inputOutput>
+        </camunda:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Ouvrir_Sejour_Service</bpmn:incoming>
+      <bpmn:outgoing>Flow_Attente_Sortie</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:intermediateCatchEvent id="AttenteSortie" name="Attendre sortieValidee">
+      <bpmn:incoming>Flow_Attente_Sortie</bpmn:incoming>
+      <bpmn:outgoing>Flow_Attente_Facture</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageSortie" messageRef="Message_sortieValidee" />
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:serviceTask id="CreerFacture" name="Creer la facture">
+      <bpmn:extensionElements>
+        <camunda:connector>
+          <camunda:connectorId>http-connector</camunda:connectorId>
+          <camunda:inputOutput>
+            <camunda:inputParameter name="method">POST</camunda:inputParameter>
+            <camunda:inputParameter name="url">${esbGestionUrl}/factures</camunda:inputParameter>
+            <camunda:inputParameter name="headers">
+              <camunda:map>
+                <camunda:entry key="Content-Type">application/json</camunda:entry>
+                <camunda:entry key="Accept">application/json</camunda:entry>
+              </camunda:map>
+            </camunda:inputParameter>
+            <camunda:inputParameter name="payload">${S('{}').prop('ipg', ipg).prop('sejourId', sejourId).prop('dateSortie', dateSortie).prop('actes', S(actes)).prop('numeroAssure', numeroAssure).prop('organisme', organisme).toString()}</camunda:inputParameter>
+            <camunda:outputParameter name="factureResponse">${response}</camunda:outputParameter>
+            <camunda:outputParameter name="factureId">${S(factureResponse).prop("factureId").stringValue()}</camunda:outputParameter>
+            <camunda:outputParameter name="montantTotal">${S(factureResponse).prop("montantTotal").numberValue().doubleValue()}</camunda:outputParameter>
+            <camunda:outputParameter name="partPatient">${S(factureResponse).prop("partPatient").numberValue().doubleValue()}</camunda:outputParameter>
+            <camunda:outputParameter name="partOrganisme">${S(factureResponse).prop("partOrganisme").numberValue().doubleValue()}</camunda:outputParameter>
+            <camunda:outputParameter name="aControler">${S(factureResponse).prop("aControler").boolValue()}</camunda:outputParameter>
+            <camunda:outputParameter name="anomalie">${S(factureResponse).prop("anomalie").value()}</camunda:outputParameter>
+          </camunda:inputOutput>
+        </camunda:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Attente_Facture</bpmn:incoming>
+      <bpmn:outgoing>Flow_Facture_ControlGateway</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="ControlGateway" name="Facture a controler ?">
+      <bpmn:incoming>Flow_Facture_ControlGateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_Control_Oui</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Control_Non</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="ControlerFacture" name="Controler la facture" camunda:candidateGroups="facturation" camunda:formKey="camunda-forms:deployment:controle-facture.form">
+      <bpmn:incoming>Flow_Control_Oui</bpmn:incoming>
+      <bpmn:outgoing>Flow_Control_Result</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="EnregistrerControle" name="Enregistrer le controle">
+      <bpmn:extensionElements>
+        <camunda:connector>
+          <camunda:connectorId>http-connector</camunda:connectorId>
+          <camunda:inputOutput>
+            <camunda:inputParameter name="method">PUT</camunda:inputParameter>
+            <camunda:inputParameter name="url">${esbGestionUrl}/factures/${factureId}/controle</camunda:inputParameter>
+            <camunda:inputParameter name="headers">
+              <camunda:map>
+                <camunda:entry key="Content-Type">application/json</camunda:entry>
+              </camunda:map>
+            </camunda:inputParameter>
+            <camunda:inputParameter name="payload">${S('{}').prop('decision', decisionControle).prop('motif', motifControle).toString()}</camunda:inputParameter>
+          </camunda:inputOutput>
+        </camunda:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Control_Result</bpmn:incoming>
+      <bpmn:outgoing>Flow_Control_To_Decision</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="ControlResultGateway" name="Controle valide ?">
+      <bpmn:incoming>Flow_Control_To_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_Control_Validee</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Control_Refusee</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="CreerBordereau" name="Creer et envoyer le bordereau">
+      <bpmn:extensionElements>
+        <camunda:connector>
+          <camunda:connectorId>http-connector</camunda:connectorId>
+          <camunda:inputOutput>
+            <camunda:inputParameter name="method">POST</camunda:inputParameter>
+            <camunda:inputParameter name="url">${esbGestionUrl}/bordereaux</camunda:inputParameter>
+            <camunda:inputParameter name="headers">
+              <camunda:map>
+                <camunda:entry key="Content-Type">application/json</camunda:entry>
+                <camunda:entry key="Accept">application/json</camunda:entry>
+              </camunda:map>
+            </camunda:inputParameter>
+            <camunda:inputParameter name="payload">${S('{}').prop('factureId', factureId).toString()}</camunda:inputParameter>
+            <camunda:outputParameter name="bordereauResponse">${response}</camunda:outputParameter>
+            <camunda:outputParameter name="bordereauId">${S(bordereauResponse).prop("bordereauId").stringValue()}</camunda:outputParameter>
+          </camunda:inputOutput>
+        </camunda:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Control_Non</bpmn:incoming>
+      <bpmn:incoming>Flow_Control_To_Bordereau</bpmn:incoming>
+      <bpmn:outgoing>Flow_Attente_Reponse</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:intermediateCatchEvent id="AttenteReponseCnam" name="Attendre reponse CNAM">
+      <bpmn:incoming>Flow_Attente_Reponse</bpmn:incoming>
+      <bpmn:outgoing>Flow_Reponse_Gateway</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageReponse" messageRef="Message_reponseCnam" />
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:exclusiveGateway id="ReponseCnamGateway" name="CNAM accepte ?">
+      <bpmn:incoming>Flow_Reponse_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_Cnam_Accepte</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Cnam_Rejete</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="CorrigerRejet" name="Corriger le rejet CNAM" camunda:candidateGroups="facturation" camunda:formKey="camunda-forms:deployment:correction-rejet.form">
+      <bpmn:incoming>Flow_Cnam_Rejete</bpmn:incoming>
+      <bpmn:outgoing>Flow_Correction_Service</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="CorrigerBordereau" name="Corriger le bordereau">
+      <bpmn:extensionElements>
+        <camunda:connector>
+          <camunda:connectorId>http-connector</camunda:connectorId>
+          <camunda:inputOutput>
+            <camunda:inputParameter name="method">PUT</camunda:inputParameter>
+            <camunda:inputParameter name="url">${esbGestionUrl}/bordereaux/${bordereauId}/correction</camunda:inputParameter>
+            <camunda:inputParameter name="headers">
+              <camunda:map>
+                <camunda:entry key="Content-Type">application/json</camunda:entry>
+                <camunda:entry key="Accept">application/json</camunda:entry>
+              </camunda:map>
+            </camunda:inputParameter>
+            <camunda:inputParameter name="payload">${S('{}').prop('motifCorrection', motifCorrection).toString()}</camunda:inputParameter>
+          </camunda:inputOutput>
+        </camunda:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Correction_Service</bpmn:incoming>
+      <bpmn:outgoing>Flow_Correction_To_Reponse</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:intermediateCatchEvent id="AttenteReponseCorrigee" name="Attendre reponse corrigee">
+      <bpmn:incoming>Flow_Correction_To_Reponse</bpmn:incoming>
+      <bpmn:outgoing>Flow_Reponse_Corrigee_Gateway</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageReponseCorrigee" messageRef="Message_reponseCnam" />
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:exclusiveGateway id="ReponseCorrigeeGateway" name="CNAM accepte la correction ?">
+      <bpmn:incoming>Flow_Reponse_Corrigee_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_Correction_Acceptee</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Correction_Rejete</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="Encaisser" name="Encaisser la part patient" camunda:candidateGroups="accueil" camunda:formKey="camunda-forms:deployment:encaissement.form">
+      <bpmn:incoming>Flow_Cnam_Accepte</bpmn:incoming>
+      <bpmn:incoming>Flow_Correction_Acceptee</bpmn:incoming>
+      <bpmn:outgoing>Flow_Encaissement_Service</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="EnregistrerEncaissement" name="Enregistrer l'encaissement">
+      <bpmn:extensionElements>
+        <camunda:connector>
+          <camunda:connectorId>http-connector</camunda:connectorId>
+          <camunda:inputOutput>
+            <camunda:inputParameter name="method">POST</camunda:inputParameter>
+            <camunda:inputParameter name="url">${esbGestionUrl}/factures/${factureId}/encaissement</camunda:inputParameter>
+            <camunda:inputParameter name="headers">
+              <camunda:map>
+                <camunda:entry key="Content-Type">application/json</camunda:entry>
+              </camunda:map>
+            </camunda:inputParameter>
+            <camunda:inputParameter name="payload">${S('{}').prop('montant', montantEncaisse).prop('moyenPaiement', moyenPaiement).toString()}</camunda:inputParameter>
+          </camunda:inputOutput>
+        </camunda:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Encaissement_Service</bpmn:incoming>
+      <bpmn:outgoing>Flow_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndPaiement" name="Paiement termine">
+      <bpmn:incoming>Flow_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="EndRefusRegularisation" name="Regularisation refusee">
+      <bpmn:incoming>Flow_Regularisation_Refusee</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="EndFactureRefusee" name="Facture refusee">
+      <bpmn:incoming>Flow_Control_Refusee</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="EndRejetCnam" name="Bordereau toujours rejete">
+      <bpmn:incoming>Flow_Correction_Rejete</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_Start_Droits" sourceRef="StartAdmission" targetRef="VerifierDroits" />
+    <bpmn:sequenceFlow id="Flow_Droits_Gateway" sourceRef="VerifierDroits" targetRef="DroitsGateway" />
+    <bpmn:sequenceFlow id="Flow_Droits_Oui" name="Oui" sourceRef="DroitsGateway" targetRef="OuvrirSejour">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${droitsValides}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Droits_Non" name="Non" sourceRef="DroitsGateway" targetRef="RegulariserDroits">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!droitsValides}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Regularisation_Decision" sourceRef="RegulariserDroits" targetRef="RegularisationGateway" />
+    <bpmn:sequenceFlow id="Flow_Regularisation_Acceptee" name="Oui" sourceRef="RegularisationGateway" targetRef="RegulariserCouverture">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${droitsRegularises}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Regularisation_Refusee" name="Non" sourceRef="RegularisationGateway" targetRef="EndRefusRegularisation">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!droitsRegularises}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_AfterRegularisation" sourceRef="RegulariserCouverture" targetRef="VerifierDroits" />
+    <bpmn:sequenceFlow id="Flow_Ouvrir_Sejour_Service" sourceRef="OuvrirSejour" targetRef="CreerSejour" />
+    <bpmn:sequenceFlow id="Flow_Attente_Sortie" sourceRef="CreerSejour" targetRef="AttenteSortie" />
+    <bpmn:sequenceFlow id="Flow_Attente_Facture" sourceRef="AttenteSortie" targetRef="CreerFacture" />
+    <bpmn:sequenceFlow id="Flow_Facture_ControlGateway" sourceRef="CreerFacture" targetRef="ControlGateway" />
+    <bpmn:sequenceFlow id="Flow_Control_Oui" name="Oui" sourceRef="ControlGateway" targetRef="ControlerFacture">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${aControler || montantTotal &gt; 3000}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Control_Non" name="Non" sourceRef="ControlGateway" targetRef="CreerBordereau">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!aControler &amp;&amp; montantTotal &lt;= 3000}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Control_Result" sourceRef="ControlerFacture" targetRef="EnregistrerControle" />
+    <bpmn:sequenceFlow id="Flow_Control_To_Decision" sourceRef="EnregistrerControle" targetRef="ControlResultGateway" />
+    <bpmn:sequenceFlow id="Flow_Control_Validee" name="VALIDEE" sourceRef="ControlResultGateway" targetRef="CreerBordereau">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${decisionControle == "VALIDEE"}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Control_Refusee" name="REFUSEE" sourceRef="ControlResultGateway" targetRef="EndFactureRefusee">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${decisionControle == "REFUSEE"}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Attente_Reponse" sourceRef="CreerBordereau" targetRef="AttenteReponseCnam" />
+    <bpmn:sequenceFlow id="Flow_Reponse_Gateway" sourceRef="AttenteReponseCnam" targetRef="ReponseCnamGateway" />
+    <bpmn:sequenceFlow id="Flow_Cnam_Accepte" name="ACCEPTE" sourceRef="ReponseCnamGateway" targetRef="Encaisser">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${decisionCnam == "ACCEPTE"}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Cnam_Rejete" name="REJETE" sourceRef="ReponseCnamGateway" targetRef="CorrigerRejet">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${decisionCnam == "REJETE"}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Correction_Service" sourceRef="CorrigerRejet" targetRef="CorrigerBordereau" />
+    <bpmn:sequenceFlow id="Flow_Correction_To_Reponse" sourceRef="CorrigerBordereau" targetRef="AttenteReponseCorrigee" />
+    <bpmn:sequenceFlow id="Flow_Reponse_Corrigee_Gateway" sourceRef="AttenteReponseCorrigee" targetRef="ReponseCorrigeeGateway" />
+    <bpmn:sequenceFlow id="Flow_Correction_Acceptee" name="ACCEPTE" sourceRef="ReponseCorrigeeGateway" targetRef="Encaisser">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${decisionCnam == "ACCEPTE"}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Correction_Rejete" name="REJETE" sourceRef="ReponseCorrigeeGateway" targetRef="EndRejetCnam">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${decisionCnam == "REJETE"}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Encaissement_Service" sourceRef="Encaisser" targetRef="EnregistrerEncaissement" />
+    <bpmn:sequenceFlow id="Flow_End" sourceRef="EnregistrerEncaissement" targetRef="EndPaiement" />
+  </bpmn:process>
+
+  <bpmn:message id="Message_sortieValidee" name="sortieValidee" />
+  <bpmn:message id="Message_reponseCnam" name="reponseCnam" />
+
+  <bpmndi:BPMNDiagram id="Diagram_processus1">
+    <bpmndi:BPMNPlane id="Plane_processus1" bpmnElement="processus1-admission-facturation">
+    <bpmndi:BPMNShape id="DI_StartAdmission" bpmnElement="StartAdmission"><dc:Bounds x="80" y="160" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_VerifierDroits" bpmnElement="VerifierDroits"><dc:Bounds x="170" y="138" width="140" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_DroitsGateway" bpmnElement="DroitsGateway"><dc:Bounds x="340" y="153" width="50" height="50" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_RegulariserDroits" bpmnElement="RegulariserDroits"><dc:Bounds x="250" y="300" width="140" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_RegularisationGateway" bpmnElement="RegularisationGateway"><dc:Bounds x="420" y="315" width="50" height="50" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_RegulariserCouverture" bpmnElement="RegulariserCouverture"><dc:Bounds x="500" y="295" width="140" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_OuvrirSejour" bpmnElement="OuvrirSejour"><dc:Bounds x="420" y="138" width="140" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_CreerSejour" bpmnElement="CreerSejour"><dc:Bounds x="590" y="138" width="140" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_AttenteSortie" bpmnElement="AttenteSortie"><dc:Bounds x="760" y="160" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_CreerFacture" bpmnElement="CreerFacture"><dc:Bounds x="820" y="138" width="150" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_ControlGateway" bpmnElement="ControlGateway"><dc:Bounds x="1000" y="153" width="50" height="50" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_ControlerFacture" bpmnElement="ControlerFacture"><dc:Bounds x="1060" y="300" width="150" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_EnregistrerControle" bpmnElement="EnregistrerControle"><dc:Bounds x="890" y="300" width="150" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_ControlResultGateway" bpmnElement="ControlResultGateway"><dc:Bounds x="820" y="315" width="50" height="50" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_CreerBordereau" bpmnElement="CreerBordereau"><dc:Bounds x="1110" y="138" width="150" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_AttenteReponseCnam" bpmnElement="AttenteReponseCnam"><dc:Bounds x="1280" y="160" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_ReponseCnamGateway" bpmnElement="ReponseCnamGateway"><dc:Bounds x="1350" y="153" width="50" height="50" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_CorrigerRejet" bpmnElement="CorrigerRejet"><dc:Bounds x="1320" y="300" width="150" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_CorrigerBordereau" bpmnElement="CorrigerBordereau"><dc:Bounds x="1490" y="300" width="150" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_AttenteReponseCorrigee" bpmnElement="AttenteReponseCorrigee"><dc:Bounds x="1660" y="322" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_ReponseCorrigeeGateway" bpmnElement="ReponseCorrigeeGateway"><dc:Bounds x="1740" y="315" width="50" height="50" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_Encaisser" bpmnElement="Encaisser"><dc:Bounds x="1530" y="138" width="150" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_EnregistrerEncaissement" bpmnElement="EnregistrerEncaissement"><dc:Bounds x="1700" y="138" width="160" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_EndPaiement" bpmnElement="EndPaiement"><dc:Bounds x="1890" y="160" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_EndRefusRegularisation" bpmnElement="EndRefusRegularisation"><dc:Bounds x="570" y="450" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_EndFactureRefusee" bpmnElement="EndFactureRefusee"><dc:Bounds x="830" y="450" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DI_EndRejetCnam" bpmnElement="EndRejetCnam"><dc:Bounds x="1850" y="450" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="DI_Flow_Start_Droits" bpmnElement="Flow_Start_Droits">      <di:waypoint x="116.0" y="178.0" />      <di:waypoint x="170.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Droits_Gateway" bpmnElement="Flow_Droits_Gateway">      <di:waypoint x="310.0" y="178.0" />      <di:waypoint x="340.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Droits_Oui" bpmnElement="Flow_Droits_Oui">      <di:waypoint x="390.0" y="178.0" />      <di:waypoint x="420.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Droits_Non" bpmnElement="Flow_Droits_Non">      <di:waypoint x="358.06" y="203.0" />      <di:waypoint x="331.11" y="300.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Regularisation_Decision" bpmnElement="Flow_Regularisation_Decision">      <di:waypoint x="390.0" y="340.0" />      <di:waypoint x="420.0" y="340.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Regularisation_Acceptee" bpmnElement="Flow_Regularisation_Acceptee">      <di:waypoint x="470.0" y="339.0" />      <di:waypoint x="500.0" y="337.8" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Regularisation_Refusee" bpmnElement="Flow_Regularisation_Refusee">      <di:waypoint x="470.0" y="362.38" />      <di:waypoint x="570.0" y="451.89" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_AfterRegularisation" bpmnElement="Flow_AfterRegularisation">      <di:waypoint x="570.0" y="335.0" />      <di:waypoint x="660" y="335.0" />      <di:waypoint x="660" y="410" />      <di:waypoint x="120" y="410" />      <di:waypoint x="120" y="178.0" />      <di:waypoint x="240.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Ouvrir_Sejour_Service" bpmnElement="Flow_Ouvrir_Sejour_Service">      <di:waypoint x="560.0" y="178.0" />      <di:waypoint x="590.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Attente_Sortie" bpmnElement="Flow_Attente_Sortie">      <di:waypoint x="730.0" y="178.0" />      <di:waypoint x="760.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Attente_Facture" bpmnElement="Flow_Attente_Facture">      <di:waypoint x="796.0" y="178.0" />      <di:waypoint x="820.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Facture_ControlGateway" bpmnElement="Flow_Facture_ControlGateway">      <di:waypoint x="970.0" y="178.0" />      <di:waypoint x="1000.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Control_Oui" bpmnElement="Flow_Control_Oui">      <di:waypoint x="1041.98" y="203.0" />      <di:waypoint x="1107.84" y="300.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Control_Non" bpmnElement="Flow_Control_Non">      <di:waypoint x="1050.0" y="178.0" />      <di:waypoint x="1110.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Control_Result" bpmnElement="Flow_Control_Result">      <di:waypoint x="1060.0" y="340.0" />      <di:waypoint x="1040.0" y="340.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Control_To_Decision" bpmnElement="Flow_Control_To_Decision">      <di:waypoint x="890.0" y="340.0" />      <di:waypoint x="870.0" y="340.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Control_Validee" bpmnElement="Flow_Control_Validee">      <di:waypoint x="870.0" y="328.09" />      <di:waypoint x="1110.0" y="213.74" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Control_Refusee" bpmnElement="Flow_Control_Refusee">      <di:waypoint x="845.59" y="365.0" />      <di:waypoint x="847.58" y="450.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Attente_Reponse" bpmnElement="Flow_Attente_Reponse">      <di:waypoint x="1260.0" y="178.0" />      <di:waypoint x="1280.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Reponse_Gateway" bpmnElement="Flow_Reponse_Gateway">      <di:waypoint x="1316.0" y="178.0" />      <di:waypoint x="1350.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Cnam_Accepte" bpmnElement="Flow_Cnam_Accepte">      <di:waypoint x="1400.0" y="178.0" />      <di:waypoint x="1530.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Cnam_Rejete" bpmnElement="Flow_Cnam_Rejete">      <di:waypoint x="1378.09" y="203.0" />      <di:waypoint x="1390.06" y="300.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Correction_Service" bpmnElement="Flow_Correction_Service">      <di:waypoint x="1470.0" y="340.0" />      <di:waypoint x="1490.0" y="340.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Correction_To_Reponse" bpmnElement="Flow_Correction_To_Reponse">      <di:waypoint x="1640.0" y="340.0" />      <di:waypoint x="1660.0" y="340.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Reponse_Corrigee_Gateway" bpmnElement="Flow_Reponse_Corrigee_Gateway">      <di:waypoint x="1696.0" y="340.0" />      <di:waypoint x="1740.0" y="340.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Correction_Acceptee" bpmnElement="Flow_Correction_Acceptee">      <di:waypoint x="1765.0" y="340.0" />      <di:waypoint x="1820" y="340.0" />      <di:waypoint x="1820" y="100" />      <di:waypoint x="1605.0" y="100" />      <di:waypoint x="1605.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Correction_Rejete" bpmnElement="Flow_Correction_Rejete">      <di:waypoint x="1785.12" y="365.0" />      <di:waypoint x="1853.52" y="450.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_Encaissement_Service" bpmnElement="Flow_Encaissement_Service">      <di:waypoint x="1680.0" y="178.0" />      <di:waypoint x="1700.0" y="178.0" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="DI_Flow_End" bpmnElement="Flow_End">      <di:waypoint x="1860.0" y="178.0" />      <di:waypoint x="1890.0" y="178.0" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,9 @@
+{
+  "components": [
+    { "key": "bordereauId", "label": "Bordereau", "type": "textfield", "disabled": true },
+    { "key": "motifRejet", "label": "Motif du rejet CNAM", "type": "textarea", "disabled": true },
+    { "key": "motifCorrection", "label": "Correction apportee", "type": "textarea", "validate": { "required": true } }
+  ],
+  "type": "default",
+  "id": "correction-rejet"
+}

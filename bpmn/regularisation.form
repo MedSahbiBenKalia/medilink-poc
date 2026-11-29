@@ -1,0 +1,9 @@
+{
+  "components": [
+    { "key": "motifDroits", "label": "Motif des droits invalides", "type": "textfield", "disabled": true },
+    { "key": "droitsRegularises", "label": "Regularisation validee", "type": "boolean", "defaultValue": false, "validate": { "required": true } },
+    { "key": "accordId", "label": "Identifiant d'accord", "type": "textfield", "defaultValue": "ACC-REGULARISE" }
+  ],
+  "type": "default",
+  "id": "regularisation"
+}

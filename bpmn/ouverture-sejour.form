@@ -1,0 +1,9 @@
+{
+  "components": [
+    { "key": "ipg", "label": "IPG", "type": "textfield", "disabled": true },
+    { "key": "serviceSejour", "label": "Service", "type": "textfield", "defaultValue": "CHIRURGIE", "validate": { "required": true } },
+    { "key": "litId", "label": "Lit", "type": "textfield", "defaultValue": "L-12", "validate": { "required": true } }
+  ],
+  "type": "default",
+  "id": "ouverture-sejour"
+}

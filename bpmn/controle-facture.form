@@ -1,0 +1,14 @@
+{
+  "components": [
+    { "key": "factureId", "label": "Facture", "type": "textfield", "disabled": true },
+    { "key": "montantTotal", "label": "Montant total (DT)", "type": "number", "disabled": true },
+    { "key": "anomalie", "label": "Anomalie", "type": "textfield", "disabled": true },
+    { "key": "decisionControle", "label": "Decision", "type": "select", "values": [
+      { "label": "Validee", "value": "VALIDEE" },
+      { "label": "Refusee", "value": "REFUSEE" }
+    ], "validate": { "required": true } },
+    { "key": "motifControle", "label": "Motif du controle", "type": "textarea", "defaultValue": "" }
+  ],
+  "type": "default",
+  "id": "controle-facture"
+}
