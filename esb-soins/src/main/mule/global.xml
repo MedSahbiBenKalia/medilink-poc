@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ESB Soins - elements globaux : fichier de proprietes et configuration des connecteurs.
+  Aucune IP ni aucun port ici : tout vient de config.properties.
+-->
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit"
+	xmlns:wsc="http://www.mulesoft.org/schema/mule/wsc"
+	xmlns:file="http://www.mulesoft.org/schema/mule/file"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd
+http://www.mulesoft.org/schema/mule/wsc http://www.mulesoft.org/schema/mule/wsc/current/mule-wsc.xsd
+http://www.mulesoft.org/schema/mule/file http://www.mulesoft.org/schema/mule/file/current/mule-file.xsd">
+
+	<!-- Fichier de proprietes : IP, ports, chemins (seul fichier a modifier le jour J) -->
+	<configuration-properties doc:name="Configuration properties" file="config.properties" />
+
+	<!-- Listener HTTP de l'ESB Soins : http://<PC2>:8081/esb-soins/... -->
+	<http:listener-config name="esb-soins-httpListenerConfig" doc:name="HTTP Listener config">
+		<http:listener-connection host="${http.host}" port="${http.port}" />
+	</http:listener-config>
+
+	<!-- APIKit : contrat RAML de l'ESB Soins -->
+	<apikit:config name="esb-soins-config" doc:name="APIKit Router config" api="esb-soins.raml"
+		outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" />
+
+	<!-- Web Service Consumer : faux web service CNAM (SOAP, operation verifierDroits) -->
+	<wsc:config name="CNAM_Web_Service_Consumer_Config" doc:name="Web Service Consumer Config CNAM">
+		<wsc:connection wsdlLocation="${cnam.wsdl}" service="CNAMService" port="CNAMSoapPort"
+			address="${cnam.adresse}" />
+	</wsc:config>
+
+	<!-- HTTP Request : faux assureur prive (REST) -->
+	<http:request-config name="Assureur_HTTP_Request_config" doc:name="HTTP Request config Assureur"
+		responseTimeout="${http.request.timeout}">
+		<http:request-connection host="${assureur.host}" port="${assureur.port}" />
+	</http:request-config>
+
+	<!-- HTTP Request : Service Sejour & Actes -->
+	<http:request-config name="Sejour_HTTP_Request_config" doc:name="HTTP Request config Sejour"
+		responseTimeout="${http.request.timeout}">
+		<http:request-connection host="${sejour.host}" port="${sejour.port}" />
+	</http:request-config>
+
+	<!-- HTTP Request : Service Stock Pharmacie -->
+	<http:request-config name="Stock_HTTP_Request_config" doc:name="HTTP Request config Stock"
+		responseTimeout="${http.request.timeout}">
+		<http:request-connection host="${stock.host}" port="${stock.port}" />
+	</http:request-config>
+
+	<!-- HTTP Request : API REST de Camunda 7 -->
+	<http:request-config name="Camunda_HTTP_Request_config" doc:name="HTTP Request config Camunda"
+		basePath="${camunda.basePath}" responseTimeout="${http.request.timeout}">
+		<http:request-connection host="${camunda.host}" port="${camunda.port}" />
+	</http:request-config>
+
+	<!-- File : dossier DossierSoins (export CSV des actes et des medicaments).
+	     Reconnexion permanente : si le dossier (ou le partage reseau) n'existe pas encore,
+	     l'ESB reessaie toutes les 10 s au lieu d'arreter l'adaptateur. -->
+	<file:config name="DossierSoins_File_Config" doc:name="File Config DossierSoins">
+		<file:connection workingDir="${dossiersoins.racine}">
+			<reconnection>
+				<reconnect-forever frequency="10000" />
+			</reconnection>
+		</file:connection>
+	</file:config>
+</mule>

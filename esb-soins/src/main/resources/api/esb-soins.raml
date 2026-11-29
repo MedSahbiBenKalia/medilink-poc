@@ -1,0 +1,109 @@
+#%RAML 1.0
+title: ESB Soins
+description: |
+  ESB du domaine Soins de MediLink (tache 6). Contrat : interfaces.md, sections 4 et 6.
+  Les flux REST sont exposes par APIKit ; l'adaptateur DossierSoins (connecteur File)
+  n'a pas d'URL et n'apparait donc pas ici.
+version: v1
+mediaType: application/json
+
+types:
+  DemandeDroits:
+    properties:
+      numeroAssure: string
+      typeCouverture:
+        enum: [CNAM, ASSUREUR]
+      assureur?: nil | string
+    example:
+      numeroAssure: CN-100001
+      typeCouverture: CNAM
+      assureur: null
+
+  ReponseDroits:
+    properties:
+      droitsValides: boolean
+      motif: nil | string
+      accordId: nil | string
+    example:
+      droitsValides: true
+      motif: null
+      accordId: ACC-0001
+
+  ActeFacturable:
+    properties:
+      codeActe: string
+      quantite: integer
+      prixUnitaire: number
+
+  SortieValidee:
+    properties:
+      ipg: string
+      sejourId: string
+      dateSortie: date-only
+      actes: ActeFacturable[]
+    example:
+      ipg: IPG-0001
+      sejourId: SEJ-0001
+      dateSortie: 2026-12-12
+      actes:
+        - codeActe: CHIR-A
+          quantite: 1
+          prixUnitaire: 800.000
+        - codeActe: NUIT
+          quantite: 2
+          prixUnitaire: 200.000
+
+  Accuse:
+    properties:
+      accepte: boolean
+      message: string
+      ipg: string
+      sejourId: string
+    example:
+      accepte: true
+      message: Message sortieValidee transmis a Camunda
+      ipg: IPG-0001
+      sejourId: SEJ-0001
+
+  Erreur:
+    properties:
+      erreur: string
+    example:
+      erreur: Web service CNAM injoignable
+
+/droits:
+  description: Routage de la verification des droits (Choice) vers la CNAM (SOAP) ou l'assureur prive (REST).
+  post:
+    body:
+      application/json:
+        type: DemandeDroits
+    responses:
+      200:
+        body:
+          application/json:
+            type: ReponseDroits
+      400:
+        body:
+          application/json:
+            type: Erreur
+      503:
+        body:
+          application/json:
+            type: Erreur
+
+/evenements:
+  /sortie:
+    description: Relais de l'evenement "sortie validee" vers Camunda (message sortieValidee, correlation sur ipg).
+    post:
+      body:
+        application/json:
+          type: SortieValidee
+      responses:
+        200:
+          body:
+            application/json:
+              type: Accuse
+        502:
+          body:
+            application/json:
+              type: Erreur
