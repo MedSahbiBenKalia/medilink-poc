@@ -29,4 +29,12 @@ module.exports = {
   rabbitmqExchange: env.RABBITMQ_EXCHANGE || 'soins.evenements',
   rabbitmqRoutingKey: env.RABBITMQ_ROUTING_KEY || 'stock.sous-seuil',
   outboxPollMs: Number(env.STOCK_OUTBOX_POLL_MS || 5000),
+
+  // Point d'entrée unique (exposition par un seul tunnel ngrok)
+  entreePort: Number(env.ENTREE_PORT || 8099),
+  sejourServiceUrl: env.SEJOUR_SERVICE_URL || 'http://localhost:8093',
+  stockServiceUrl: env.STOCK_SERVICE_URL || 'http://localhost:8094',
+  // Basic Auth optionnel pour le tunnel (vide = désactivé)
+  entreeUtilisateur: env.ENTREE_UTILISATEUR || '',
+  entreeMotDePasse: env.ENTREE_MOT_DE_PASSE || '',
 };

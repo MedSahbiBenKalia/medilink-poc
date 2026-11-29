@@ -9,16 +9,18 @@ Ce dossier contient les deux services REST de la Tâche 3, construits **selon le
 ```
 sejour-pharmacie/
 ├── src/
-│   ├── config.js           ← Variables d'environnement (ports, BDD, ESB, RabbitMQ)
+│   ├── config.js           ← Variables d'environnement (ports, BDD, ESB, RabbitMQ, ngrok)
 │   ├── commun.js           ← ErreurHttp, creerApp(), demarrer() – identique à la tâche 2
 │   ├── db-soins.js         ← Pool PostgreSQL → BDD soins
 │   ├── db-pharmacie.js     ← Pool PostgreSQL → BDD pharmacie
 │   ├── sejour/
 │   │   ├── server.js       ← Service Séjour & Actes (port 8093)
 │   │   └── esbClient.js    ← Publie "sortie validée" vers l'ESB (mock / real)
-│   └── stock/
-│       ├── server.js       ← Service Stock Pharmacie (port 8094)
-│       └── rabbitmqClient.js ← Patron Outbox → publie stockSousSeuil sur RabbitMQ
+│   ├── stock/
+│   │   ├── server.js       ← Service Stock Pharmacie (port 8094)
+│   │   └── rabbitmqClient.js ← Patron Outbox → publie stockSousSeuil sur RabbitMQ
+│   └── entree/
+│       └── server.js       ← Point d'entrée unique (port 8099) pour ngrok
 ├── outils/
 │   └── faux-esb.js         ← Simule l'ESB Soins (pour ESB_MODE=real sans l'ESB réel)
 ├── postman/
@@ -41,6 +43,13 @@ sejour-pharmacie/
 > La BDD **soins** doit contenir les tables créées par `01-soins.sql` (patient, sejour, acte, lit, tarif).  
 > La BDD **pharmacie** doit contenir les tables créées par `02-pharmacie.sql` **mis à jour** (article, stock, consommation, reception, **stock_event_outbox**).
 
+> **⚠️ Double profil Docker obligatoire** : contrairement à la tâche 2 (profile `pc2` seul), la tâche 3 nécessite **les deux** :
+> ```powershell
+> docker compose --profile pc2 up -d   # PostgreSQL (soins + pharmacie)
+> docker compose --profile pc4 up -d   # RabbitMQ
+> ```
+> Si RabbitMQ est absent, **le service Stock démarre quand même** (mode dégradé) : les événements `stockSousSeuil` sont conservés dans `stock_event_outbox` et publiés dès que RabbitMQ redevient joignable. Un avertissement est loggué au démarrage.
+
 ---
 
 ## Installation
@@ -62,6 +71,9 @@ npm run sejour
 # Fenêtre 2 – Service Stock Pharmacie
 npm run stock
 
+# Fenêtre 3 – Point d'entrée unique (pour ngrok, tests à distance)
+npm run entree
+
 # Optionnel : Faux ESB (si ESB_MODE=real et ESB Soins absent)
 npm run faux-esb
 ```
@@ -71,7 +83,39 @@ Développement avec rechargement automatique :
 ```bash
 npm run dev:sejour
 npm run dev:stock
+npm run dev:entree
 ```
+
+---
+
+## Exposition à distance (point d'entrée unique et ngrok)
+
+Même principe que la tâche 2 : les deux services sont exposés par **un seul** tunnel ngrok.
+
+```
+Internet → ngrok → point d'entrée (8099) → /sejours /lits       → Service Séjour (8093)
+                                          → /stocks /consommations /receptions → Service Stock (8094)
+                                          → /health              → état des deux services
+```
+
+```powershell
+npm run sejour   # terminal 1
+npm run stock    # terminal 2
+npm run entree   # terminal 3 → http://localhost:8099
+ngrok http 8099  # terminal 4  (ajouter --url=<domaine-fixe> si compte ngrok configuré)
+```
+
+> **Compte ngrok** : créer un compte gratuit sur ngrok.com, puis `ngrok config add-authtoken <token>` (ne jamais committer le token).
+
+| Route via ngrok | Service cible |
+|---|---|
+| `GET <url-ngrok>/health` | État des deux services |
+| `POST <url-ngrok>/sejours` | Ouvrir un séjour |
+| `GET <url-ngrok>/lits/libres` | Lits disponibles |
+| `GET <url-ngrok>/stocks/PARA500` | Stock d'un article |
+| `POST <url-ngrok>/consommations` | Enregistrer une consommation |
+
+> **Note navigateur** : un navigateur voit d'abord une page d'avertissement ngrok (*Visit Site*). Postman, Camunda et Kong ne sont pas concernés. Depuis du JavaScript navigateur, ajouter l'en-tête `ngrok-skip-browser-warning: true`.
 
 ---
 
@@ -161,3 +205,6 @@ La requête **3.1** capture automatiquement le `sejourId` dans une variable de c
 | Pas de messaging | RabbitMQ (patron Outbox) |
 | Appels ESB HTTP | Appels ESB HTTP + publication AMQP |
 | 2 BDD virtuellement séparées | 2 pools distincts (`db-soins.js`, `db-pharmacie.js`) |
+| `--profile pc2` seul | `--profile pc2` + `--profile pc4` (RabbitMQ) |
+| ngrok intégré (port 8099) | ngrok intégré (port 8099, `npm run entree`) |
+| Démarrage bloqué si ESB absent | Démarrage **toujours possible** : RabbitMQ absent = mode dégradé, outbox conserve les événements |

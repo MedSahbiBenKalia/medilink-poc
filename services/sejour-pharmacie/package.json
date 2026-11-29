@@ -9,8 +9,10 @@
   "scripts": {
     "sejour": "node src/sejour/server.js",
     "stock": "node src/stock/server.js",
+    "entree": "node src/entree/server.js",
     "dev:sejour": "node --watch src/sejour/server.js",
     "dev:stock": "node --watch src/stock/server.js",
+    "dev:entree": "node --watch src/entree/server.js",
     "faux-esb": "node outils/faux-esb.js"
   },
   "dependencies": {
