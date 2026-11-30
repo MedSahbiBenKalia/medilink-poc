@@ -38,8 +38,8 @@
                 <raise-error type="APP:REQUETE_INVALIDE" description="commandeId requis" doc:name="400" />
             </when>
         </choice>
-        <logger level="INFO" doc:name="Log entree" message="#['Commande ' ++ payload.commandeId ++ ' a envoyer au fournisseur ' ++ (payload.fournisseur default '?')]" />
-        <set-variable variableName="commandeId" value="#[payload.commandeId]" doc:name="commandeId" />
+        <logger level="INFO" doc:name="Log entree" message="#[output text/plain --- 'Commande ' ++ (payload.commandeId as String) ++ ' a envoyer au fournisseur ' ++ ((payload.fournisseur default '?') as String)]" />
+        <set-variable variableName="commandeId" value="#[output application/java --- payload.commandeId]" doc:name="commandeId" />
 
         <ee:transform doc:name="Commande vers format fournisseur">
             <ee:message>
@@ -59,13 +59,13 @@ output application/json
 
         <!-- Garantie de livraison : si le fournisseur est eteint, l'ESB reessaie (5 essais, 10 s) -->
         <until-successful maxRetries="${fournisseur.maxRetries}" millisBetweenRetries="${fournisseur.retryMillis}" doc:name="Until Successful (garantie de livraison)">
-            <logger level="INFO" doc:name="Log essai" message="#['Envoi de la commande ' ++ vars.commandeId ++ ' au fournisseur']" />
+            <logger level="INFO" doc:name="Log essai" message="#[output text/plain --- 'Envoi de la commande ' ++ (vars.commandeId as String) ++ ' au fournisseur']" />
             <http:request config-ref="Requete_Fournisseur" method="POST" path="${fournisseur.path}" doc:name="POST fournisseur">
                 <http:headers><![CDATA[#[if (isEmpty(p('fournisseur.user'))) { "ngrok-skip-browser-warning": "true" }
                     else { "ngrok-skip-browser-warning": "true", Authorization: 'Basic ' ++ dw::core::Binaries::toBase64((p('fournisseur.user') ++ ':' ++ p('fournisseur.password')) as Binary {encoding: 'UTF-8'}) }]]]></http:headers>
             </http:request>
         </until-successful>
-        <logger level="INFO" doc:name="Log accuse" message="#['Fournisseur : HTTP ' ++ (attributes.statusCode as String) ++ ' pour la commande ' ++ vars.commandeId]" />
+        <logger level="INFO" doc:name="Log accuse" message="#[output text/plain --- 'Fournisseur : HTTP ' ++ (attributes.statusCode as String) ++ ' pour la commande ' ++ (vars.commandeId as String)]" />
         <set-variable variableName="httpStatus" value="200" doc:name="httpStatus" />
     </flow>
 
@@ -86,7 +86,7 @@ output application/json
                 <raise-error type="APP:REQUETE_INVALIDE" description="commandeId et montant requis" doc:name="400" />
             </when>
         </choice>
-        <set-variable variableName="commandeId" value="#[payload.commandeId]" doc:name="commandeId" />
+        <set-variable variableName="commandeId" value="#[output application/java --- payload.commandeId]" doc:name="commandeId" />
         <ee:transform doc:name="Facture fournisseur vers ligne Sage">
             <ee:message>
                 <ee:set-payload><![CDATA[%dw 2.0
