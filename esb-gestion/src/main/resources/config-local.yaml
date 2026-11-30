@@ -54,3 +54,15 @@ sage:
     password: ""
     dir: "/sage/import"
     knownHostsFile: ""
+
+fournisseur:            # faux fournisseur (tache 5, PC5) - processus 2
+  protocol: "HTTP"
+  host: "localhost"
+  port: "8104"
+  path: "/fournisseurs/commandes"
+  user: ""              # Basic auth seulement si renseigne
+  password: ""
+  maxRetries: "4"       # 1 envoi + 4 relances = 5 essais
+  retryMillis: "10000"  # 10 s entre deux essais
+  timeoutMillis: "10000"
+  fichierSage: "factures-fournisseurs.csv"   # dans le dossier Sage (meme mode file / sftp que factures.csv)

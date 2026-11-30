@@ -1,0 +1,42 @@
+{
+  "components": [
+    {
+      "key": "commandeId",
+      "label": "Commande",
+      "type": "textfield",
+      "disabled": true
+    },
+    {
+      "key": "quantite",
+      "label": "Quantite commandee",
+      "type": "number",
+      "disabled": true
+    },
+    {
+      "key": "quantiteRecue",
+      "label": "Quantite recue",
+      "type": "number",
+      "disabled": true
+    },
+    {
+      "key": "montant",
+      "label": "Montant commande (DT)",
+      "type": "number",
+      "disabled": true
+    },
+    {
+      "key": "montantFacture",
+      "label": "Montant facture (DT)",
+      "type": "number",
+      "disabled": true
+    },
+    {
+      "key": "commentaireEcart",
+      "label": "Resolution de l'ecart",
+      "type": "textarea",
+      "defaultValue": ""
+    }
+  ],
+  "type": "default",
+  "id": "reappro-ecart"
+}

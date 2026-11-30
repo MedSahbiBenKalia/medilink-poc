@@ -1,0 +1,42 @@
+{
+  "components": [
+    {
+      "key": "commandeId",
+      "label": "Commande",
+      "type": "textfield",
+      "disabled": true
+    },
+    {
+      "key": "fournisseur",
+      "label": "Fournisseur",
+      "type": "textfield",
+      "disabled": true
+    },
+    {
+      "key": "montant",
+      "label": "Montant (DT) - superieur a 2000 DT",
+      "type": "number",
+      "disabled": true
+    },
+    {
+      "key": "decisionDaf",
+      "label": "Decision du directeur financier",
+      "type": "select",
+      "values": [
+        {
+          "label": "Validee",
+          "value": "VALIDEE"
+        },
+        {
+          "label": "Refusee",
+          "value": "REFUSEE"
+        }
+      ],
+      "validate": {
+        "required": true
+      }
+    }
+  ],
+  "type": "default",
+  "id": "reappro-validation-depense"
+}

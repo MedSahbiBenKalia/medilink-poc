@@ -1,0 +1,32 @@
+{
+  "components": [
+    {
+      "key": "commandeId",
+      "label": "Commande",
+      "type": "textfield",
+      "disabled": true
+    },
+    {
+      "key": "fournisseur",
+      "label": "Fournisseur",
+      "type": "textfield",
+      "disabled": true
+    },
+    {
+      "key": "montantFacture",
+      "label": "Montant a payer (DT)",
+      "type": "number",
+      "disabled": true
+    },
+    {
+      "key": "referencePaiement",
+      "label": "Reference du paiement (virement, cheque)",
+      "type": "textfield",
+      "validate": {
+        "required": true
+      }
+    }
+  ],
+  "type": "default",
+  "id": "reappro-paiement"
+}

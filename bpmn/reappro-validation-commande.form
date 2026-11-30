@@ -1,0 +1,60 @@
+{
+  "components": [
+    {
+      "key": "commandeId",
+      "label": "Commande",
+      "type": "textfield",
+      "disabled": true
+    },
+    {
+      "key": "codeArticle",
+      "label": "Article",
+      "type": "textfield",
+      "disabled": true
+    },
+    {
+      "key": "fournisseur",
+      "label": "Fournisseur",
+      "type": "textfield",
+      "disabled": true
+    },
+    {
+      "key": "quantite",
+      "label": "Quantite proposee",
+      "type": "number",
+      "disabled": true
+    },
+    {
+      "key": "prixUnitaire",
+      "label": "Prix unitaire (DT)",
+      "type": "number",
+      "disabled": true
+    },
+    {
+      "key": "montant",
+      "label": "Montant (DT)",
+      "type": "number",
+      "disabled": true
+    },
+    {
+      "key": "decisionPharmacien",
+      "label": "Decision du pharmacien",
+      "type": "select",
+      "values": [
+        {
+          "label": "Validee",
+          "value": "VALIDEE"
+        },
+        {
+          "label": "Refusee",
+          "value": "REFUSEE"
+        }
+      ],
+      "validate": {
+        "required": true
+      }
+    }
+  ],
+  "type": "default",
+  "id": "reappro-validation-commande"
+}

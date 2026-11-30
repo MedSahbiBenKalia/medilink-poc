@@ -55,3 +55,16 @@ sage:
     password: ""
     dir: "/sage/import"
     knownHostsFile: ""      # chemin du known_hosts contenant la cle ED25519 de T5
+
+fournisseur:            # faux fournisseur (tache 5, PC5) - processus 2
+  # ngrok : -M-Dfournisseur.user=... -M-Dfournisseur.password=... (identifiants de la tache 5, jamais commites)
+  protocol: "HTTPS"
+  host: "capital-borax-festivity.ngrok-free.dev"
+  port: "443"
+  path: "/fournisseurs/commandes"
+  user: ""              # Basic auth seulement si renseigne
+  password: ""
+  maxRetries: "4"       # 1 envoi + 4 relances = 5 essais
+  retryMillis: "10000"  # 10 s entre deux essais
+  timeoutMillis: "10000"
+  fichierSage: "factures-fournisseurs.csv"   # dans le dossier Sage (meme mode file / sftp que factures.csv)

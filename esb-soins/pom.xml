@@ -64,6 +64,13 @@
 			<version>1.13.4</version>
 			<classifier>mule-plugin</classifier>
 		</dependency>
+		<!-- AMQP : ecoute et publication sur RabbitMQ (Processus 2) -->
+		<dependency>
+			<groupId>com.mulesoft.connectors</groupId>
+			<artifactId>mule-amqp-connector</artifactId>
+			<version>1.9.6</version>
+			<classifier>mule-plugin</classifier>
+		</dependency>
 	</dependencies>
 
 	<repositories>
