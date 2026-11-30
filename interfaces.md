@@ -227,6 +227,13 @@ Appel type (`POST /engine-rest/message`) :
 
 ---
 
+### Précisions processus 2 (tâche 9)
+- `POST /esb-gestion/sage/factures-fournisseurs` : corps `{ "commandeId": "CMD-0001", "fournisseur": "SIPHAT", "montant": 1000.000 }`.
+- Démarrage du processus 2 (clé `processus2-reapprovisionnement`) par l'ESB Soins : variables `codeArticle`, `libelle`, `stockActuel` (Integer), `seuil` (Integer), `clinique`, `commandesUrl`, `stockUrl`, `esbGestionUrl`.
+- Variables ajoutées au processus 2 : `prixUnitaire`, `quantiteRecue`, `montantFacture`, `decisionPharmacien`, `decisionDaf`, `commentaireEcart`, `referencePaiement`.
+- Groupes : `pharmacie` (pharma1), `daf` (daf1) ; « Payer le fournisseur » → `facturation` (factu1).
+
+
 ## 7. RabbitMQ (PC4)
 
 | Élément | Nom |

@@ -28,7 +28,7 @@ http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/
 		<amqp:listener config-ref="RabbitMQ_AMQP_Config" queueName="${rabbitmq.queue.stockSousSeuil}" ackMode="AUTO"
 			doc:name="On message stock.sous-seuil" />
 		<logger level="INFO" doc:name="Log evenement recu"
-			message="#['[P2] stockSousSeuil recu : ' ++ (payload as String)]" />
+			message="#['[P2] stockSousSeuil recu : ' ++ write(payload, 'application/json')]" />
 
 		<!-- Evenement { codeArticle, libelle, stockActuel, seuil, clinique, timestamp }
 		     -> corps de l'API REST Camunda : variables typees, y compris les URL des services -->
@@ -36,19 +36,24 @@ http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/
 			<ee:message>
 				<ee:set-payload><![CDATA[%dw 2.0
 output application/json
-var evt = read(payload, "application/json")
+// le message RabbitMQ peut arriver deja lu comme objet JSON (type JSON declare) ou comme texte/binaire : on gere les deux
+var evt = payload match {
+	case s is String -> read(s, "application/json")
+	case b is Binary -> read(b, "application/json")
+	else -> payload
+}
 ---
 {
 	businessKey: "P2-" ++ evt.codeArticle ++ "-" ++ (now() as String {format: "yyyyMMddHHmmss"}),
 	variables: {
-		codeArticle:   { value: evt.codeArticle, type: "String" },
-		libelle:       { value: evt.libelle default "", type: "String" },
-		stockActuel:   { value: evt.stockActuel as Number, type: "Integer" },
-		seuil:         { value: evt.seuil as Number, type: "Integer" },
-		clinique:      { value: evt.clinique default "TUNIS", type: "String" },
-		commandesUrl:  { value: p('p2.commandes.url'), type: "String" },
-		stockUrl:      { value: p('p2.stock.url'), type: "String" },
-		esbGestionUrl: { value: p('p2.esbgestion.url'), type: "String" }
+		codeArticle:   { value: evt.codeArticle, "type": "String" },
+		libelle:       { value: evt.libelle default "", "type": "String" },
+		stockActuel:   { value: evt.stockActuel as Number, "type": "Integer" },
+		seuil:         { value: evt.seuil as Number, "type": "Integer" },
+		clinique:      { value: evt.clinique default "TUNIS", "type": "String" },
+		commandesUrl:  { value: p('p2.commandes.url'), "type": "String" },
+		stockUrl:      { value: p('p2.stock.url'), "type": "String" },
+		esbGestionUrl: { value: p('p2.esbgestion.url'), "type": "String" }
 	}
 }]]></ee:set-payload>
 			</ee:message>
