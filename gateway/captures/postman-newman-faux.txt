@@ -1,0 +1,114 @@
+newman
+
+MediLink - Tache 10 - API Gateway Kong
+
+Folder 1. Securite (demo)
+Sub-folder Sans cle -> 401
+  GET http://localhost:8000/api/patients/IPG-0001 [401 Unauthorized, 433B, 54ms]
+  Pass  Refus sans cle : 401
+
+Sub-folder Cle inconnue -> 401
+  GET http://localhost:8000/api/patients/IPG-0001 [401 Unauthorized, 418B, 9ms]
+  Pass  Refus cle inconnue : 401
+
+Sub-folder Pharmacie lit une facture -> 403
+  GET http://localhost:8000/api/factures/FAC-0001 [403 Forbidden, 412B, 7ms]
+  Pass  Role non autorise : 403
+
+Sub-folder Accueil lit un patient -> passe
+  GET http://localhost:8000/api/patients/IPG-0001 [200 OK, 713B, 14ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Sub-folder Limite de debit (lancer 10 fois dans le Runner)
+  GET http://localhost:8000/api/workflow/engine [200 OK, 712B, 13ms]
+  Pass  200 ou 429 (limite atteinte)
+  -
+  | 'code', 200, 'restant/s', '4'
+  -
+
+Folder 2. Processus 1 via la gateway (IPG-0001, nominal)
+Sub-folder Accueil - lire le patient
+  GET http://localhost:8000/api/patients/IPG-0001 [200 OK, 713B, 8ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Sub-folder Accueil - verifier les droits
+  POST http://localhost:8000/api/couvertures/verification [200 OK, 748B, 12ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Sub-folder Accueil - lits libres
+  GET http://localhost:8000/api/lits/libres [200 OK, 707B, 13ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Sub-folder Accueil - definition du processus 1 (Camunda)
+  GET http://localhost:8000/api/workflow/process-definition/key/processus1-admission-facturation [200 OK, 763B, 11ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Sub-folder Accueil - taches en attente (Camunda)
+  GET http://localhost:8000/api/workflow/task?candidateGroup=accueil [200 OK, 735B, 11ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Sub-folder Soins - actes du sejour
+  GET http://localhost:8000/api/sejours/SEJ-0001/actes [200 OK, 716B, 10ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Sub-folder Soins - valider la sortie
+  PUT http://localhost:8000/api/sejours/SEJ-0001/sortie [200 OK, 717B, 7ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Sub-folder Facturation - lire la facture
+  GET http://localhost:8000/api/factures/FAC-0001 [200 OK, 717B, 11ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Sub-folder Facturation - instances du processus 1
+  GET http://localhost:8000/api/workflow/process-instance?processDefinitionKey=processus1-admission-facturation [200 OK, 782B, 7ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Folder 3. Processus 2 via la gateway (PARA500)
+Sub-folder Pharmacie - stock PARA500
+  GET http://localhost:8000/api/stocks/PARA500 [200 OK, 712B, 16ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Sub-folder Pharmacie - instances du processus 2
+  GET http://localhost:8000/api/workflow/process-instance?processDefinitionKey=processus2-reapprovisionnement [200 OK, 778B, 9ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Sub-folder Pharmacie - taches en attente
+  GET http://localhost:8000/api/workflow/task?candidateGroup=pharmacie [200 OK, 739B, 11ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Sub-folder Pharmacie - lire la commande
+  GET http://localhost:8000/api/commandes/CMD-0001 [200 OK, 716B, 14ms]
+  Pass  Kong laisse passer (ni 401, ni 403, ni 429)
+
+Folder 4. Kong admin (lecture, PC4)
+Sub-folder Routes
+  GET http://localhost:8001/routes [200 OK, 5.26kB, 15ms]
+  Pass  admin Kong OK
+
+Sub-folder Consommateurs (roles)
+  GET http://localhost:8001/consumers [200 OK, 1.08kB, 11ms]
+  Pass  admin Kong OK
+
+Sub-folder Plugins
+  GET http://localhost:8001/plugins [200 OK, 6.05kB, 14ms]
+  Pass  admin Kong OK
+
+----------------------------------------------------------------
+|                         |         executed |          failed |
+--------------------------+------------------+------------------
+|              iterations |                1 |               0 |
+--------------------------+------------------+------------------
+|                requests |               21 |               0 |
+--------------------------+------------------+------------------
+|            test-scripts |               21 |               0 |
+--------------------------+------------------+------------------
+|      prerequest-scripts |                0 |               0 |
+--------------------------+------------------+------------------
+|              assertions |               21 |               0 |
+----------------------------------------------------------------
+| total run duration: 7.7s                                     |
+----------------------------------------------------------------
+| total data received: 14.76kB (approx)                        |
+----------------------------------------------------------------
+| average response time: 13ms [min: 7ms, max: 54ms, s.d.: 9ms] |
+----------------------------------------------------------------

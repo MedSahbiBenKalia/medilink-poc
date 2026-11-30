@@ -251,9 +251,16 @@ Toutes les requêtes des postes passent par `http://192.168.1.14:8000/api/...` a
 | `/api/factures` | Service Facturation |
 | `/api/workflow` | Camunda `/engine-rest` |
 | `/api/esb-soins`, `/api/esb-gestion` | ESB Soins / ESB Gestion |
+| `/api/couvertures` | Service Couverture / Droits *(ajout tâche 10)* |
+| `/api/stocks` | Service Stock Pharmacie *(ajout tâche 10)* |
+| `/api/commandes` | Service Commandes & Fournisseurs *(ajout tâche 10)* |
+
+Kong retire le préfixe : `/api/patients/IPG-0001` arrive au service en `/patients/IPG-0001`,
+`/api/workflow/task` arrive à Camunda en `/engine-rest/task`.
 
 Clés (consommateurs Kong) : `cle-accueil`, `cle-soins`, `cle-facturation`, `cle-pharmacie`, `cle-admin`.
-Sans clé → 401 (à montrer en démo).
+Sans clé → 401 (à montrer en démo). Clé d'un rôle non autorisé sur la route → 403.
+Limite de débit : 5 requêtes/s et 300/min par rôle → 429. Droits par route : voir `gateway/README.md`.
 
 ---
 
