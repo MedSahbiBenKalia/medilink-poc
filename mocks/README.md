@@ -180,12 +180,12 @@ Exemple :
 ```
 
 Utiliser les variables réelles du processus Camunda.
-
 | Patient | Scénario |
 |---|---|
 | IPG-0001 | Facture nominale : 1200 DT |
+| IPG-0002 | Après régularisation des droits : 1200 DT |
 | IPG-0003 | Facture à contrôler : 4500 DT |
-| IPG-0004 | Rejet CNAM |
+| IPG-0004 | Rejet CNAM : 1200 DT |
 
 L'API génère automatiquement le CSV correspondant.
 L'ESB Soins détecte ensuite le fichier et traite les actes.
