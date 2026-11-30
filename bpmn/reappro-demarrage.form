@@ -1,0 +1,59 @@
+{
+  "components": [
+    {
+      "key": "codeArticle",
+      "label": "Code article (ex. PARA500)",
+      "type": "textfield",
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "key": "libelle",
+      "label": "Libelle de l'article",
+      "type": "textfield"
+    },
+    {
+      "key": "stockActuel",
+      "label": "Stock actuel",
+      "type": "number",
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "key": "seuil",
+      "label": "Seuil",
+      "type": "number",
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "key": "commandesUrl",
+      "label": "URL Service Commandes (copier depuis config-processus2.psd1)",
+      "type": "textfield",
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "key": "stockUrl",
+      "label": "URL Service Stock (copier depuis config-processus2.psd1)",
+      "type": "textfield",
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "key": "esbGestionUrl",
+      "label": "URL ESB Gestion (copier depuis config-processus2.psd1)",
+      "type": "textfield",
+      "validate": {
+        "required": true
+      }
+    }
+  ],
+  "type": "default",
+  "id": "reappro-demarrage"
+}

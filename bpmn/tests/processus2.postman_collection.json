@@ -1,0 +1,725 @@
+{
+  "info": {
+    "name": "MediLink - Tache 9 - Processus 2",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Tests du processus 2. Variables : camunda (8080 par defaut, 28080 si Camunda Run a ete lance sur ce port), commandes / stock / esbGestion = URL passees au processus au demarrage (localhost:8091 avec le faux serveur bpmn/tests/mock_processus2.js, ou les vrais services)."
+  },
+  "variable": [
+    {
+      "key": "camunda",
+      "value": "http://localhost:8080/engine-rest"
+    },
+    {
+      "key": "rabbit",
+      "value": "http://localhost:15672"
+    },
+    {
+      "key": "esbGestion",
+      "value": "http://localhost:8091/esb-gestion"
+    },
+    {
+      "key": "commandes",
+      "value": "http://localhost:8091"
+    },
+    {
+      "key": "stock",
+      "value": "http://localhost:8091"
+    },
+    {
+      "key": "processInstanceId",
+      "value": ""
+    },
+    {
+      "key": "taskId",
+      "value": ""
+    },
+    {
+      "key": "dossiersoinsApi",
+      "value": "https://capital-borax-festivity.ngrok-free.dev"
+    },
+    {
+      "key": "fournisseur",
+      "value": "http://192.168.1.15:8104"
+    }
+  ],
+  "item": [
+    {
+      "name": "A. Camunda direct (palier 1 et 2)",
+      "item": [
+        {
+          "name": "1. Démarrer le processus 2 (PARA500, 1000 DT)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/process-definition/key/processus2-reapprovisionnement/start"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessKey\": \"P2-TEST\",\n  \"variables\": {\n    \"codeArticle\": {\n      \"value\": \"PARA500\",\n      \"type\": \"String\"\n    },\n    \"libelle\": {\n      \"value\": \"Article test\",\n      \"type\": \"String\"\n    },\n    \"stockActuel\": {\n      \"value\": 95,\n      \"type\": \"Integer\"\n    },\n    \"seuil\": {\n      \"value\": 100,\n      \"type\": \"Integer\"\n    },\n    \"commandesUrl\": {\n      \"value\": \"{{commandes}}\",\n      \"type\": \"String\"\n    },\n    \"stockUrl\": {\n      \"value\": \"{{stock}}\",\n      \"type\": \"String\"\n    },\n    \"esbGestionUrl\": {\n      \"value\": \"{{esbGestion}}\",\n      \"type\": \"String\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Simule ce que fera l'ESB Soins. Pour le scénario DAF (> 2000 DT) : utiliser l'article CHER avec le faux service, ou changer quantite_cmd en base."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r=pm.response.json();pm.collectionVariables.set('processInstanceId',r.id);pm.test('instance créée',()=>pm.expect(r.id).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1bis. Démarrer le processus 2 (CHER, 3000 DT : validation DAF)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/process-definition/key/processus2-reapprovisionnement/start"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessKey\": \"P2-TEST\",\n  \"variables\": {\n    \"codeArticle\": {\n      \"value\": \"CHER\",\n      \"type\": \"String\"\n    },\n    \"libelle\": {\n      \"value\": \"Article test\",\n      \"type\": \"String\"\n    },\n    \"stockActuel\": {\n      \"value\": 95,\n      \"type\": \"Integer\"\n    },\n    \"seuil\": {\n      \"value\": 100,\n      \"type\": \"Integer\"\n    },\n    \"commandesUrl\": {\n      \"value\": \"{{commandes}}\",\n      \"type\": \"String\"\n    },\n    \"stockUrl\": {\n      \"value\": \"{{stock}}\",\n      \"type\": \"String\"\n    },\n    \"esbGestionUrl\": {\n      \"value\": \"{{esbGestion}}\",\n      \"type\": \"String\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Seulement avec mocks/processus2/mock-p2.js (article CHER)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r=pm.response.json();pm.collectionVariables.set('processInstanceId',r.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Tâche en cours de l'instance (met taskId à jour)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/task?processInstanceId={{processInstanceId}}"
+            },
+            "description": "Attendre 1 à 2 s après une tâche complétée : certaines étapes automatiques sont asynchrones."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const t=pm.response.json();if(t.length){pm.collectionVariables.set('taskId',t[0].id);console.log('Tâche : '+t[0].name);}else{console.log('Aucune tâche (étape automatique en cours, ou terminé). Réessayer dans 2 s.');}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Compléter : Valider la commande (pharmacien OUI)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/task/{{taskId}}/complete"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variables\": {\n    \"decisionPharmacien\": {\n      \"value\": \"VALIDEE\",\n      \"type\": \"String\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Tâche de pharma1."
+          }
+        },
+        {
+          "name": "3bis. Compléter : Valider la commande (pharmacien NON)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/task/{{taskId}}/complete"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variables\": {\n    \"decisionPharmacien\": {\n      \"value\": \"REFUSEE\",\n      \"type\": \"String\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Scénario refus : fin 'Commande annulée'."
+          }
+        },
+        {
+          "name": "4. Compléter : Valider la dépense (DAF OUI)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/task/{{taskId}}/complete"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variables\": {\n    \"decisionDaf\": {\n      \"value\": \"VALIDEE\",\n      \"type\": \"String\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Seulement si montant > 2000 DT."
+          }
+        },
+        {
+          "name": "4bis. Compléter : Valider la dépense (DAF NON)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/task/{{taskId}}/complete"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variables\": {\n    \"decisionDaf\": {\n      \"value\": \"REFUSEE\",\n      \"type\": \"String\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Scénario refus DAF."
+          }
+        },
+        {
+          "name": "5. Compléter : Réceptionner (conforme, PARA500)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/task/{{taskId}}/complete"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variables\": {\n    \"quantiteRecue\": {\n      \"value\": 500,\n      \"type\": \"Long\"\n    },\n    \"montantFacture\": {\n      \"value\": 1000.0,\n      \"type\": \"Double\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Conforme à la commande PARA500 : 500 x 2 DT."
+          }
+        },
+        {
+          "name": "5bis. Compléter : Réceptionner (ÉCART de quantité)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/task/{{taskId}}/complete"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variables\": {\n    \"quantiteRecue\": {\n      \"value\": 480,\n      \"type\": \"Long\"\n    },\n    \"montantFacture\": {\n      \"value\": 1000.0,\n      \"type\": \"Double\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Provoque la tâche 'Traiter l'écart'."
+          }
+        },
+        {
+          "name": "6. Compléter : Traiter l'écart",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/task/{{taskId}}/complete"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variables\": {\n    \"commentaireEcart\": {\n      \"value\": \"Fournisseur contacté, reliquat à venir\",\n      \"type\": \"String\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Tâche de pharma1 (scénario écart)."
+          }
+        },
+        {
+          "name": "7. Compléter : Payer le fournisseur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/task/{{taskId}}/complete"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variables\": {\n    \"referencePaiement\": {\n      \"value\": \"VIR-2026-0001\",\n      \"type\": \"String\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Tâche de factu1."
+          }
+        },
+        {
+          "name": "8. Variables de l'instance",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/process-instance/{{processInstanceId}}/variables"
+            }
+          }
+        },
+        {
+          "name": "9. Historique des activités (capture)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/history/activity-instance?processInstanceId={{processInstanceId}}&sortBy=startTime&sortOrder=asc"
+            }
+          }
+        },
+        {
+          "name": "10. Incidents de l'instance",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{camunda}}/incident?processInstanceId={{processInstanceId}}"
+            },
+            "description": "Si un service est éteint : incident visible aussi dans Cockpit."
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. Déclencheur RabbitMQ (palier 3)",
+      "item": [
+        {
+          "name": "Publier StockSousSeuil sur RabbitMQ (remplace le Service Stock)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rabbit}}/api/exchanges/%2F/soins.evenements/publish"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"properties\": {\n    \"content_type\": \"application/json\"\n  },\n  \"routing_key\": \"stock.sous-seuil\",\n  \"payload\": \"{\\\"codeArticle\\\": \\\"PARA500\\\", \\\"libelle\\\": \\\"Paracétamol 500 mg\\\", \\\"stockActuel\\\": 95, \\\"seuil\\\": 100, \\\"clinique\\\": \\\"TUNIS\\\"}\",\n  \"payload_encoding\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "medilink",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "medilink",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Doit répondre {\"routed\": true}. Si l'ESB Soins écoute la file, une instance du processus 2 apparaît dans Cockpit."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('routé',()=>pm.expect(pm.response.json().routed).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Déclencheur réel : faux DossierSoins (tâche 5) → consommation de 10 PARA500",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "ngrok-skip-browser-warning",
+                "value": "true"
+              }
+            ],
+            "url": {
+              "raw": "{{dossiersoinsApi}}/dossiersoins/export"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ipg\": \"IPG-0001\",\n  \"sejourId\": \"SEJ-0001\",\n  \"stock\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Génère un CSV dans dossiersoins/entree. L'ESB Soins (tâche 6) l'envoie au Service Stock, qui publie StockSousSeuil. Ajouter l'authentification Basic Auth de la tâche 5 dans l'onglet Authorization si demandée. Le stock de PARA500 doit valoir 105 avant (sinon le seuil n'est pas franchi)."
+          }
+        },
+        {
+          "name": "Faux Service Stock : consommer 10 PARA500 (sans ESB)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "ngrok-skip-browser-warning",
+                "value": "true"
+              }
+            ],
+            "url": {
+              "raw": "{{stock}}/consommations"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sejourId\": \"SEJ-0001\",\n  \"codeArticle\": \"PARA500\",\n  \"quantite\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Déclenche stockSousSeuil si le stock passe de 105 à 95. Le service publie dans RabbitMQ en moins de 5 s."
+          }
+        }
+      ]
+    },
+    {
+      "name": "C. ESB Gestion - flux processus 2",
+      "item": [
+        {
+          "name": "ESB Gestion : envoyer la commande au fournisseur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/commandes"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"commandeId\": \"CMD-0001\",\n  \"codeArticle\": \"PARA500\",\n  \"fournisseur\": \"SIPHAT\",\n  \"quantite\": 500,\n  \"prixUnitaire\": 2.0,\n  \"montant\": 1000.0,\n  \"statut\": \"VALIDEE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ESB Gestion : écrire la facture fournisseur dans Sage",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{esbGestion}}/sage/factures-fournisseurs"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"commandeId\": \"CMD-0001\",\n  \"fournisseur\": \"SIPHAT\",\n  \"montant\": 1000.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Faux fournisseur (tâche 5) en direct",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "ngrok-skip-browser-warning",
+                "value": "true"
+              }
+            ],
+            "url": {
+              "raw": "{{fournisseur}}/fournisseurs/commandes"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"commandeId\": \"CMD-0001\",\n  \"codeArticle\": \"PARA500\",\n  \"quantite\": 500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Réponse attendue : RECUE, délai 2 jours."
+          }
+        }
+      ]
+    },
+    {
+      "name": "D. Services (tests isolés)",
+      "item": [
+        {
+          "name": "Commandes : proposition",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{commandes}}/commandes/proposition"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codeArticle\": \"PARA500\",\n  \"stockActuel\": 95,\n  \"seuil\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Commandes : statut VALIDEE",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{commandes}}/commandes/CMD-0001/statut"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"statut\": \"VALIDEE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Commandes : réception",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{commandes}}/commandes/CMD-0001/reception"
+            },
+            "description": "Pas de corps : le service de la tâche 4 passe la commande à LIVREE (depuis VALIDEE ou ENVOYEE)."
+          }
+        },
+        {
+          "name": "Stock : lire PARA500",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{stock}}/stocks/PARA500"
+            }
+          }
+        },
+        {
+          "name": "Stock : consommer 10 PARA500 (déclenche le processus 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{stock}}/consommations"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sejourId\": \"SEJ-0001\",\n  \"codeArticle\": \"PARA500\",\n  \"quantite\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Stock : réception",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{stock}}/receptions"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"commandeId\": \"CMD-0001\",\n  \"codeArticle\": \"PARA500\",\n  \"quantite\": 500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

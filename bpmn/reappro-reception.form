@@ -1,0 +1,52 @@
+{
+  "components": [
+    {
+      "key": "commandeId",
+      "label": "Commande",
+      "type": "textfield",
+      "disabled": true
+    },
+    {
+      "key": "codeArticle",
+      "label": "Article",
+      "type": "textfield",
+      "disabled": true
+    },
+    {
+      "key": "fournisseur",
+      "label": "Fournisseur",
+      "type": "textfield",
+      "disabled": true
+    },
+    {
+      "key": "quantite",
+      "label": "Quantite commandee",
+      "type": "number",
+      "disabled": true
+    },
+    {
+      "key": "montant",
+      "label": "Montant commande (DT)",
+      "type": "number",
+      "disabled": true
+    },
+    {
+      "key": "quantiteRecue",
+      "label": "Quantite recue",
+      "type": "number",
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "key": "montantFacture",
+      "label": "Montant de la facture fournisseur (DT)",
+      "type": "number",
+      "validate": {
+        "required": true
+      }
+    }
+  ],
+  "type": "default",
+  "id": "reappro-reception"
+}

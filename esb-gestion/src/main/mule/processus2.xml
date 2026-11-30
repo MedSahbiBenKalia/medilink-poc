@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ESB Gestion - Flux du PROCESSUS 2 (tache 9) : reapprovisionnement en pharmacie.
+    POST /esb-gestion/commandes                    : commande -> faux fournisseur (Until Successful = garantie de livraison)
+    POST /esb-gestion/sage/factures-fournisseurs   : facture fournisseur -> ligne de factures-fournisseurs.csv (sous-flux sage-ajouter-ligne)
+  Reutilise : Listener_ESB_Gestion et le gestionnaire d'erreurs de global.xml, le sous-flux sage-ajouter-ligne de sage.xml.
+  Configuration : cle "fournisseur" de config-{env}.yaml. Aucune IP ici.
+-->
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+    <!-- Faux fournisseur (tache 5, PC5) -->
+    <http:request-config name="Requete_Fournisseur" doc:name="Fournisseur" responseTimeout="${fournisseur.timeoutMillis}">
+        <http:request-connection protocol="${fournisseur.protocol}" host="${fournisseur.host}" port="${fournisseur.port}" />
+    </http:request-config>
+
+    <!--
+      POST /esb-gestion/commandes
+      Corps : { commandeId, codeArticle, fournisseur, quantite, prixUnitaire, montant }  (commande du Service Commandes & Fournisseurs)
+      Reponse : accuse du fournisseur { commandeId, statut: "RECUE", delaiLivraisonJours }
+    -->
+    <flow name="commande-envoyer-fournisseur">
+        <http:listener config-ref="Listener_ESB_Gestion" path="/commandes" allowedMethods="POST" doc:name="POST /commandes">
+            <http:response statusCode="#[vars.httpStatus default 200]" />
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body><![CDATA[#[output application/json --- { error: error.description default "Erreur interne" }]]]></http:body>
+            </http:error-response>
+        </http:listener>
+        <choice doc:name="commandeId present ?">
+            <when expression="#[!(payload is Object) or isEmpty(payload.commandeId)]">
+                <raise-error type="APP:REQUETE_INVALIDE" description="commandeId requis" doc:name="400" />
+            </when>
+        </choice>
+        <logger level="INFO" doc:name="Log entree" message="#['Commande ' ++ payload.commandeId ++ ' a envoyer au fournisseur ' ++ (payload.fournisseur default '?')]" />
+        <set-variable variableName="commandeId" value="#[payload.commandeId]" doc:name="commandeId" />
+
+        <ee:transform doc:name="Commande vers format fournisseur">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    commandeId: payload.commandeId,
+    fournisseur: payload.fournisseur,
+    codeArticle: payload.codeArticle,
+    quantite: payload.quantite,
+    prixUnitaire: payload.prixUnitaire,
+    montant: payload.montant
+}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+        <!-- Garantie de livraison : si le fournisseur est eteint, l'ESB reessaie (5 essais, 10 s) -->
+        <until-successful maxRetries="${fournisseur.maxRetries}" millisBetweenRetries="${fournisseur.retryMillis}" doc:name="Until Successful (garantie de livraison)">
+            <logger level="INFO" doc:name="Log essai" message="#['Envoi de la commande ' ++ vars.commandeId ++ ' au fournisseur']" />
+            <http:request config-ref="Requete_Fournisseur" method="POST" path="${fournisseur.path}" doc:name="POST fournisseur">
+                <http:headers><![CDATA[#[if (isEmpty(p('fournisseur.user'))) { "ngrok-skip-browser-warning": "true" }
+                    else { "ngrok-skip-browser-warning": "true", Authorization: 'Basic ' ++ dw::core::Binaries::toBase64((p('fournisseur.user') ++ ':' ++ p('fournisseur.password')) as Binary {encoding: 'UTF-8'}) }]]]></http:headers>
+            </http:request>
+        </until-successful>
+        <logger level="INFO" doc:name="Log accuse" message="#['Fournisseur : HTTP ' ++ (attributes.statusCode as String) ++ ' pour la commande ' ++ vars.commandeId]" />
+        <set-variable variableName="httpStatus" value="200" doc:name="httpStatus" />
+    </flow>
+
+    <!--
+      POST /esb-gestion/sage/factures-fournisseurs
+      Corps : { commandeId, fournisseur (code fournisseur), montant }
+      Ajoute la ligne  codeFournisseur;commandeId;date;montant  a factures-fournisseurs.csv (dossier Sage, mode file ou sftp).
+    -->
+    <flow name="sage-ecrire-facture-fournisseur">
+        <http:listener config-ref="Listener_ESB_Gestion" path="/sage/factures-fournisseurs" allowedMethods="POST" doc:name="POST /sage/factures-fournisseurs">
+            <http:response statusCode="#[vars.httpStatus default 200]" />
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body><![CDATA[#[output application/json --- { error: error.description default "Erreur interne" }]]]></http:body>
+            </http:error-response>
+        </http:listener>
+        <choice doc:name="commandeId et montant presents ?">
+            <when expression="#[!(payload is Object) or isEmpty(payload.commandeId) or payload.montant == null]">
+                <raise-error type="APP:REQUETE_INVALIDE" description="commandeId et montant requis" doc:name="400" />
+            </when>
+        </choice>
+        <set-variable variableName="commandeId" value="#[payload.commandeId]" doc:name="commandeId" />
+        <ee:transform doc:name="Facture fournisseur vers ligne Sage">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output text/plain
+fun montant(n) = (n default 0) as Number as String {format: "0.000", locale: "en"}
+---
+[
+    payload.fournisseur default "INCONNU",
+    payload.commandeId,
+    ((now() >> p('sage.timezone')) as Date) as String {format: "yyyy-MM-dd"},
+    montant(payload.montant)
+] joinBy ";"]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+        <set-variable variableName="fichierSage" value="${fournisseur.fichierSage}" doc:name="fichierSage" />
+        <set-variable variableName="enteteSage" value="codeFournisseur;commandeId;date;montant" doc:name="enteteSage" />
+        <flow-ref name="sage-ajouter-ligne" doc:name="Ajouter au CSV Sage" />
+
+        <set-variable variableName="httpStatus" value="201" doc:name="httpStatus" />
+        <set-payload doc:name="Reponse" value='#[output application/json --- {
+            commandeId: vars.commandeId,
+            statut: "ENREGISTREE",
+            fichier: vars.fichierSage,
+            ligne: vars.ligneSage
+        }]' />
+    </flow>
+</mule>

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ESB Soins - Flux du PROCESSUS 2 (tache 9) : reapprovisionnement en pharmacie.
+  Le Service Stock Pharmacie (tache 3) publie l'evenement stockSousSeuil dans RabbitMQ (file stock.sous-seuil).
+  Ce flux lit le message et demarre le processus 2 dans Camunda par son API REST
+  (POST /engine-rest/process-definition/key/processus2-reapprovisionnement/start).
+  Il reutilise la connexion Camunda de global.xml. Tout le reste est dans config.properties (cles rabbitmq.*, camunda.process2.*, p2.*).
+  Necessite le connecteur AMQP (Mule Palette > Add module > Search in Exchange > AMQP Connector).
+-->
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns:amqp="http://www.mulesoft.org/schema/mule/amqp"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/amqp http://www.mulesoft.org/schema/mule/amqp/current/mule-amqp.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+	<!-- RabbitMQ (tache 1) -->
+	<amqp:config name="RabbitMQ_AMQP_Config" doc:name="AMQP Config RabbitMQ">
+		<amqp:connection host="${rabbitmq.host}" port="${rabbitmq.port}" virtualHost="${rabbitmq.vhost}"
+			username="${rabbitmq.user}" password="${rabbitmq.password}" />
+	</amqp:config>
+
+	<flow name="processus2-stock-sous-seuil">
+		<amqp:listener config-ref="RabbitMQ_AMQP_Config" queueName="${rabbitmq.queue.stockSousSeuil}" ackMode="AUTO"
+			doc:name="On message stock.sous-seuil" />
+		<logger level="INFO" doc:name="Log evenement recu"
+			message="#['[P2] stockSousSeuil recu : ' ++ (payload as String)]" />
+
+		<!-- Evenement { codeArticle, libelle, stockActuel, seuil, clinique, timestamp }
+		     -> corps de l'API REST Camunda : variables typees, y compris les URL des services -->
+		<ee:transform doc:name="stockSousSeuil vers demarrage Camunda">
+			<ee:message>
+				<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+var evt = read(payload, "application/json")
+---
+{
+	businessKey: "P2-" ++ evt.codeArticle ++ "-" ++ (now() as String {format: "yyyyMMddHHmmss"}),
+	variables: {
+		codeArticle:   { value: evt.codeArticle, type: "String" },
+		libelle:       { value: evt.libelle default "", type: "String" },
+		stockActuel:   { value: evt.stockActuel as Number, type: "Integer" },
+		seuil:         { value: evt.seuil as Number, type: "Integer" },
+		clinique:      { value: evt.clinique default "TUNIS", type: "String" },
+		commandesUrl:  { value: p('p2.commandes.url'), type: "String" },
+		stockUrl:      { value: p('p2.stock.url'), type: "String" },
+		esbGestionUrl: { value: p('p2.esbgestion.url'), type: "String" }
+	}
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+
+		<!-- Garantie de livraison : si Camunda est indisponible, l'ESB reessaie -->
+		<until-successful maxRetries="${camunda.process2.maxRetries}" millisBetweenRetries="${camunda.process2.retryMillis}"
+			doc:name="Until Successful (garantie de livraison)">
+			<http:request config-ref="Camunda_HTTP_Request_config" method="POST"
+				path="#['/process-definition/key/' ++ p('camunda.process2.key') ++ '/start']"
+				doc:name="Demarrer le processus 2 (Camunda REST)">
+				<http:headers><![CDATA[#[{"Content-Type": "application/json"}]]]></http:headers>
+			</http:request>
+		</until-successful>
+
+		<logger level="INFO" doc:name="Log processus demarre"
+			message="#['[P2] Processus 2 demarre dans Camunda, instance ' ++ ((payload.id default 'inconnue') as String)]" />
+
+		<error-handler>
+			<!-- Apres tous les essais : on journalise et on acquitte, sinon RabbitMQ renverrait le message en boucle -->
+			<on-error-continue enableNotifications="true" logException="true" doc:name="Echec apres les essais">
+				<logger level="ERROR" doc:name="Log echec"
+					message="#['[P2] Echec du demarrage du processus 2 : ' ++ (error.description default '')]" />
+			</on-error-continue>
+		</error-handler>
+	</flow>
+</mule>
