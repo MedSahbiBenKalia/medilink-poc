@@ -72,10 +72,6 @@
             {
               "uuid": "797e1d73-7c16-4ec4-8862-d44ff6bedce2",
               "latency": 15000
-            },
-            {
-              "uuid": "797e1d73-7c16-4ec4-8862-d44ff6bedce2",
-              "latency": 0
             }
           ]
         },

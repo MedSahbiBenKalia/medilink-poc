@@ -16,6 +16,7 @@ ENTREE = Path(os.getenv(
 
 FICHIERS = {
     "IPG-0001": "01-nominal.csv",
+    "IPG-0002": "05-droits-invalides.csv",
     "IPG-0003": "02-facture-controle.csv",
     "IPG-0004": "03-rejet-cnam.csv"
 }
