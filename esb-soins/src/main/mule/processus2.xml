@@ -28,7 +28,7 @@ http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/
 		<amqp:listener config-ref="RabbitMQ_AMQP_Config" queueName="${rabbitmq.queue.stockSousSeuil}" ackMode="AUTO"
 			doc:name="On message stock.sous-seuil" />
 		<logger level="INFO" doc:name="Log evenement recu"
-			message="#['[P2] stockSousSeuil recu : ' ++ write(payload, 'application/json')]" />
+			message="#[output text/plain --- '[P2] stockSousSeuil recu : ' ++ write(payload, 'application/json')]" />
 
 		<!-- Evenement { codeArticle, libelle, stockActuel, seuil, clinique, timestamp }
 		     -> corps de l'API REST Camunda : variables typees, y compris les URL des services -->
@@ -49,7 +49,7 @@ var evt = payload match {
 		codeArticle:   { value: evt.codeArticle, "type": "String" },
 		libelle:       { value: evt.libelle default "", "type": "String" },
 		stockActuel:   { value: evt.stockActuel as Number, "type": "Integer" },
-		seuil:         { value: evt.seuil as Number, "type": "Integer" },
+		seuil:         { value: evt.seuil as Number, type: "Integer" },
 		clinique:      { value: evt.clinique default "TUNIS", "type": "String" },
 		commandesUrl:  { value: p('p2.commandes.url'), "type": "String" },
 		stockUrl:      { value: p('p2.stock.url'), "type": "String" },
@@ -70,13 +70,13 @@ var evt = payload match {
 		</until-successful>
 
 		<logger level="INFO" doc:name="Log processus demarre"
-			message="#['[P2] Processus 2 demarre dans Camunda, instance ' ++ ((payload.id default 'inconnue') as String)]" />
+			message="#[output text/plain --- '[P2] Processus 2 demarre dans Camunda, instance ' ++ ((payload.id default 'inconnue') as String)]" />
 
 		<error-handler>
 			<!-- Apres tous les essais : on journalise et on acquitte, sinon RabbitMQ renverrait le message en boucle -->
 			<on-error-continue enableNotifications="true" logException="true" doc:name="Echec apres les essais">
 				<logger level="ERROR" doc:name="Log echec"
-					message="#['[P2] Echec du demarrage du processus 2 : ' ++ (error.description default '')]" />
+					message="#[output text/plain --- '[P2] Echec du demarrage du processus 2 : ' ++ ((error.description default '') as String)]" />
 			</on-error-continue>
 		</error-handler>
 	</flow>
