@@ -178,7 +178,7 @@
     {
       "uuid": "797e1d73-7c16-4ec4-8862-d44ff6bedce2",
       "id": "x90a",
-      "uri": "https://capital-borax-festivity.ngrok-free.dev/esb-gestion/cnam/reponses",
+      "uri": "https://flavia-overmellow-uncially.ngrok-free.dev/esb-gestion/cnam/reponses",
       "name": "CnamAcceptation",
       "documentation": "",
       "method": "post",
@@ -197,7 +197,7 @@
     {
       "uuid": "77a3698b-991f-4424-9183-d1a3091bc740",
       "id": "rj6z",
-      "uri": "https://capital-borax-festivity.ngrok-free.dev/esb-gestion/cnam/reponses",
+      "uri": "https://flavia-overmellow-uncially.ngrok-free.dev/esb-gestion/cnam/reponses",
       "name": "CnamRejet",
       "documentation": "",
       "method": "post",
