@@ -51,14 +51,14 @@ var evt = read(payload.payload, "application/json")
 {
 	businessKey: "P2-" ++ evt.codeArticle ++ "-" ++ (now() as String {format: "yyyyMMddHHmmss"}),
 	variables: {
-		codeArticle:   { value: evt.codeArticle, type: "String" },
-		libelle:       { value: evt.libelle default "", type: "String" },
-		stockActuel:   { value: evt.stockActuel as Number, type: "Integer" },
-		seuil:         { value: evt.seuil as Number, type: "Integer" },
-		clinique:      { value: evt.clinique default "TUNIS", type: "String" },
-		commandesUrl:  { value: p('p2.commandes.url'), type: "String" },
-		stockUrl:      { value: p('p2.stock.url'), type: "String" },
-		esbGestionUrl: { value: p('p2.esbgestion.url'), type: "String" }
+		codeArticle:   { value: evt.codeArticle, "type": "String" },
+		libelle:       { value: evt.libelle default "", "type": "String" },
+		stockActuel:   { value: evt.stockActuel as Number, "type": "Integer" },
+		seuil:         { value: evt.seuil as Number, "type": "Integer" },
+		clinique:      { value: evt.clinique default "TUNIS", "type": "String" },
+		commandesUrl:  { value: p('p2.commandes.url'), "type": "String" },
+		stockUrl:      { value: p('p2.stock.url'), "type": "String" },
+		esbGestionUrl: { value: p('p2.esbgestion.url'), "type": "String" }
 	}
 }]]></ee:set-payload>
 				</ee:message>
