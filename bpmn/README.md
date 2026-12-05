@@ -27,9 +27,8 @@ sur le PC1, avec Java 17 et les Webapps Tasklist, Cockpit et Admin :
    ```
 
 3. Lancer ou redemarrer Camunda Run apres l'installation des bibliotheques.
-4. Verifier `http://localhost:28080/engine-rest/engine` dans cette configuration locale.
-   Si le port est libre sur le PC de demo, utiliser le port `8080` de `interfaces.md` a la
-   place en modifiant `CamundaRestUrl` dans `config.psd1`.
+4. Verifier `http://localhost:8080/engine-rest/engine` (port de `interfaces.md`).
+   Si le port est occupe, le changer dans Camunda Run et dans `CamundaRestUrl` de `config.psd1`.
 
 Le profil `all` de l'infrastructure reste reserve a PostgreSQL, RabbitMQ et Mailpit.
 
@@ -47,7 +46,7 @@ Le script de comptes cree les groupes `accueil`, `soins` et `facturation`, avec 
 utilisateurs `accueil1`, `medecin1` et `factu1`. En POC, chaque mot de passe est identique
 au nom de connexion, conformement a `interfaces.md`.
 
-Ouvrir ensuite Tasklist sur `http://localhost:28080/camunda/app/tasklist/`, se connecter
+Ouvrir ensuite Tasklist sur `http://localhost:8080/camunda/app/tasklist/`, se connecter
 avec `accueil1`, puis demarrer `processus1-admission-facturation`. Le formulaire de demarrage
 demande seulement l'IPG du patient et les URL de service.
 Les informations de couverture (numero assure, type, assureur) ne sont pas ressaisies : le Service

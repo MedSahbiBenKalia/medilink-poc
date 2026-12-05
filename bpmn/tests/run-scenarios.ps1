@@ -206,7 +206,7 @@ $baseActes = @(
     @{ codeActe = 'NUIT'; quantite = 2; prixUnitaire = 200 }
 )
 $scenarios = @(
-    @{ Name = 'nominal'; Ipg = 'IPG-0001'; NumeroAssure = 'CN-100001'; Actes = $baseActes; Reject = $false; Regularize = $false; Control = $false; ExpectedAmount = 1200; ExpectedActivities = @('EndPaiement') }
+    @{ Name = 'nominal'; Ipg = 'IPG-0001'; NumeroAssure = 'CN-100001'; Actes = $baseActes; Reject = $false; Regularize = $false; Control = $false; ExpectedAmount = 1200; ExpectedActivities = @('ExporterSage', 'EndPaiement') }
     @{ Name = 'droits-invalides'; Ipg = 'IPG-0002'; NumeroAssure = 'CN-100002'; Actes = $baseActes; Reject = $false; Regularize = $true; Control = $false; ExpectedAmount = 1200; ExpectedActivities = @('RegulariserDroits', 'RegulariserCouverture', 'EndPaiement') }
     @{ Name = 'facture-a-controler'; Ipg = 'IPG-0003'; NumeroAssure = 'ST-300003'; Actes = @(
         @{ codeActe = 'CHIR-B'; quantite = 1; prixUnitaire = 3500 }

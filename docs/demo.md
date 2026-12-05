@@ -71,36 +71,31 @@ Ordre impose : 1 nominal, 2 droits invalides, 3 facture a controler, 4 rejet CNA
 | 1 | PC1 | `accueil1` | Tasklist > *Start process* > `processus1-admission-facturation`, IPG `IPG-0001` | formulaire d'accueil |
 | 2 | PC2 | - | auto : Couverture -> ESB Soins -> Choice CNAM -> SOAP PC5 | log ESB Soins « CNAM », SoapUI recoit la requete |
 | 3 | PC1 | `accueil1` | tache *Ouvrir le sejour* : `CHIRURGIE`, lit `L-12` | `SEJ-0001` cree |
-| 4 | PC5 | CNAM/partenaire | deposer `mocks/dossiersoins/scenario/01-nominal.csv` dans `dossiersoins/entree` | ESB Soins : 2 actes envoyes, fichier deplace dans `traite` |
+| 4 | PC5 | - | auto : le processus appelle `POST /dossiersoins/export` (generateur, port 8105). Ne pas deposer de CSV a la main | ESB Soins : actes recus, fichier deplace dans `traite` |
 | 5 | PC2 | medecin | Postman via gateway (`cle-soins`) : `PUT /api/sejours/SEJ-0001/sortie` | ESB Soins -> Camunda `sortieValidee` |
 | 6 | PC1 | - | auto : facture via ESB Gestion = **1200 DT**, pas de controle, bordereau | Cockpit : jeton sur *Attendre reponse CNAM* |
 | 7 | PC5 | CNAM | Mockoon portail : bordereau XML recu (202) | XML au format CNAM |
 | 8 | PC5 | CNAM | Postman : `POST http://192.168.1.13:8082/esb-gestion/cnam/reponses` `{"bordereauId":"BRD-0001","decision":"ACCEPTE","motif":null}` | message `reponseCnam` |
 | 9 | PC1 | `accueil1` | tache *Encaisser la part patient* : 240 DT, especes | instance terminee (*Paiement termine*) |
-| 10 | PC3 | - | (option) Postman via gateway `cle-facturation` : `POST /api/esb-gestion/sage/factures` `{"factureId":"FAC-0001"}` | ligne `CLI-0001` dans le CSV Sage |
+| 10 | PC3 | - | auto : le processus ecrit la facture dans Sage apres l'encaissement | ligne `CLI-0001` dans le CSV Sage |
 
 ### Scenario 2 - droits invalides : `IPG-0002` Sarra Trabelsi, CN-100002 (2 min)
 
 1. PC1 `accueil1` demarre avec `IPG-0002` -> le faux CNAM repond « invalides » -> tache **Regulariser les droits**.
 2. `accueil1` regularise (nouveau numero ou prise en charge acceptee) -> le processus ouvre le sejour (`SEJ-0002`).
-3. Suite identique au scenario 1, avec ce CSV depose par le PC5 (copie de `01-nominal.csv`) :
-   ```
-   type;ipg;sejourId;code;quantite;date
-   ACTE;IPG-0002;SEJ-0002;CHIR-A;1;2026-12-10
-   ACTE;IPG-0002;SEJ-0002;NUIT;2;2026-12-11
-   ```
+3. Suite identique au scenario 1 (le CSV d'actes est genere automatiquement).
    Sortie `SEJ-0002`, decision CNAM `ACCEPTE` pour `BRD-0002`, encaissement.
 
 ### Scenario 3 - facture a controler : `IPG-0003` Mohamed Gharbi, assureur STAR (2 min)
 
 1. PC1 demarre avec `IPG-0003` -> Choice de l'ESB Soins : **REST** vers le faux assureur (Mockoon PC5) -> droits OK.
-2. Sejour `SEJ-0003`, CSV `02-facture-controle.csv` (CHIR-B + 5 nuits), sortie.
+2. Sejour `SEJ-0003`, actes generes automatiquement (CHIR-B + 5 nuits), sortie.
 3. Facture **4500 DT > 3000** -> tache **Controler la facture** pour `factu1` (se connecter sur PC1) -> valider.
 4. Bordereau, decision `ACCEPTE` pour `BRD-0003`, encaissement.
 
 ### Scenario 4 - rejet CNAM : `IPG-0004` Amira Jlassi (2 min)
 
-1. PC1 demarre avec `IPG-0004`, sejour `SEJ-0004`, CSV `03-rejet-cnam.csv`, sortie.
+1. PC1 demarre avec `IPG-0004`, sejour `SEJ-0004`, actes generes automatiquement, sortie.
 2. PC5 CNAM envoie `{"bordereauId":"BRD-0004","decision":"REJETE","motif":"Code acte invalide"}`.
 3. PC4 Mailpit `http://192.168.1.14:8025` : **e-mail d'alerte** a `facturation@medilink.tn`.
 4. PC1 `factu1` : tache **Corriger le rejet CNAM** -> l'ESB Gestion renvoie le bordereau **version 2**

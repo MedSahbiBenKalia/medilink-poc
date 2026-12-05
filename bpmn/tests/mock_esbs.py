@@ -142,6 +142,10 @@ class Handler(BaseHTTPRequestHandler):
             })
             return
 
+        if path == "/esb-gestion/sage/factures" and body.get("factureId") in INVOICES:
+            self.respond(201, {"factureId": body["factureId"], "fichier": "factures.csv"})
+            return
+
         self.respond(404, {"error": "Route not found"})
 
     def do_PUT(self):
