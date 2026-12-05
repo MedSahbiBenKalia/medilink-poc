@@ -63,7 +63,9 @@ La verification des droits appelle `POST /couvertures/verification` avec le seul
 Le Service Couverture lit les donnees du patient, appelle l'ESB Soins et enregistre le
 resultat. Si les droits sont invalides, l'accueil peut regulariser la prise en charge;
 apres confirmation du Service Couverture, le processus ouvre directement le sejour sans
-relancer une verification ESB. Le service attend ensuite le message `sortieValidee` correle
+relancer une verification ESB. Apres la creation du sejour, la tache automatique "Exporter les actes"
+appelle `POST {dossiersoinsUrl}/dossiersoins/export` : l'API DossierSoins (tache 5) depose le CSV d'actes
+dans le dossier surveille par l'ESB Soins. Le service attend ensuite le message `sortieValidee` correle
 sur `ipg`. Une facture de plus de 3000 DT passe par le controle de facturation. La decision
 CNAM arrive par `reponseCnam`, correlee sur `bordereauId`. Un rejet ouvre la tache de
 correction; le connecteur ESB corrige et renvoie le bordereau avant l'attente de la decision

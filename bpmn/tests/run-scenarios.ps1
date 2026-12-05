@@ -135,6 +135,7 @@ function Start-Scenario {
         couvertureUrl = @{ value = "$mock/couvertures"; type = 'String' }
         sejourUrl = @{ value = $mock; type = 'String' }
         esbGestionUrl = @{ value = "$mock/esb-gestion"; type = 'String' }
+        dossiersoinsUrl = @{ value = $mock; type = 'String' }
     }
     $result = Invoke-Camunda -Method Post -Path '/process-definition/key/processus1-admission-facturation/start' -Body @{
         variables = $variables

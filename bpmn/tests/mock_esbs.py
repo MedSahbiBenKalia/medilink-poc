@@ -78,6 +78,15 @@ class Handler(BaseHTTPRequestHandler):
             })
             return
 
+        if path == "/dossiersoins/export":
+            self.respond(201, {
+                "statut": "EXPORTE",
+                "fichier": "export-test-%s.csv" % body.get("sejourId", ""),
+                "ipg": body.get("ipg"),
+                "sejourId": body.get("sejourId"),
+            })
+            return
+
         if path == "/esb-gestion/factures":
             patient = PATIENTS.get(body.get("ipg"))
             if (
