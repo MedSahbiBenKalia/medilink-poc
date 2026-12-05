@@ -1,0 +1,72 @@
+# Sortie de : .\tests\test-gateway.ps1 -Faux   (Kong 3.9 DB-less + tests\faux-upstreams.js, plan B, 2026-11-30)
+Gateway : http://localhost:8000   (cles : .env)
+
+1. Refus sans cle (attendu 401)
+  OK     sans cle -> 401 
+{
+  "message": "No API key found in request",
+  "request_id": "78556271f46ea45d6b76d73c63fec307"
+}
+  OK     cle inconnue -> 401 
+{
+  "message": "Unauthorized",
+  "request_id": "0a716b766734f55ece51b95413efa136"
+}
+
+2. Droits par role (attendu : 403 si le role n'est pas autorise)
+  OK     accueil      /api/patients/IPG-0001         -> 200 amont=/patients/IPG-0001 consommateur=accueil cleTransmise=False
+  OK     soins        /api/patients/IPG-0001         -> 200 amont=/patients/IPG-0001 consommateur=soins cleTransmise=False
+  OK     facturation  /api/patients/IPG-0001         -> 403 (refus attendu)
+  OK     pharmacie    /api/patients/IPG-0001         -> 403 (refus attendu)
+  OK     admin        /api/patients/IPG-0001         -> 200 amont=/patients/IPG-0001 consommateur=admin cleTransmise=False
+  OK     accueil      /api/couvertures/IPG-0001      -> 200 amont=/couvertures/IPG-0001 consommateur=accueil cleTransmise=False
+  OK     soins        /api/couvertures/IPG-0001      -> 403 (refus attendu)
+  OK     facturation  /api/couvertures/IPG-0001      -> 403 (refus attendu)
+  OK     pharmacie    /api/couvertures/IPG-0001      -> 403 (refus attendu)
+  OK     admin        /api/couvertures/IPG-0001      -> 200 amont=/couvertures/IPG-0001 consommateur=admin cleTransmise=False
+  OK     accueil      /api/sejours/SEJ-0001/actes    -> 200 amont=/sejours/SEJ-0001/actes consommateur=accueil cleTransmise=False
+  OK     soins        /api/sejours/SEJ-0001/actes    -> 200 amont=/sejours/SEJ-0001/actes consommateur=soins cleTransmise=False
+  OK     facturation  /api/sejours/SEJ-0001/actes    -> 403 (refus attendu)
+  OK     pharmacie    /api/sejours/SEJ-0001/actes    -> 403 (refus attendu)
+  OK     admin        /api/sejours/SEJ-0001/actes    -> 200 amont=/sejours/SEJ-0001/actes consommateur=admin cleTransmise=False
+  OK     accueil      /api/lits/libres               -> 200 amont=/lits/libres consommateur=accueil cleTransmise=False
+  OK     soins        /api/lits/libres               -> 200 amont=/lits/libres consommateur=soins cleTransmise=False
+  OK     facturation  /api/lits/libres               -> 403 (refus attendu)
+  OK     pharmacie    /api/lits/libres               -> 403 (refus attendu)
+  OK     admin        /api/lits/libres               -> 200 amont=/lits/libres consommateur=admin cleTransmise=False
+  OK     accueil      /api/stocks/PARA500            -> 403 (refus attendu)
+  OK     soins        /api/stocks/PARA500            -> 200 amont=/stocks/PARA500 consommateur=soins cleTransmise=False
+  OK     facturation  /api/stocks/PARA500            -> 403 (refus attendu)
+  OK     pharmacie    /api/stocks/PARA500            -> 200 amont=/stocks/PARA500 consommateur=pharmacie cleTransmise=False
+  OK     admin        /api/stocks/PARA500            -> 200 amont=/stocks/PARA500 consommateur=admin cleTransmise=False
+  OK     accueil      /api/factures/FAC-0001         -> 403 (refus attendu)
+  OK     soins        /api/factures/FAC-0001         -> 403 (refus attendu)
+  OK     facturation  /api/factures/FAC-0001         -> 200 amont=/factures/FAC-0001 consommateur=facturation cleTransmise=False
+  OK     pharmacie    /api/factures/FAC-0001         -> 403 (refus attendu)
+  OK     admin        /api/factures/FAC-0001         -> 200 amont=/factures/FAC-0001 consommateur=admin cleTransmise=False
+  OK     accueil      /api/commandes/CMD-0001        -> 403 (refus attendu)
+  OK     soins        /api/commandes/CMD-0001        -> 403 (refus attendu)
+  OK     facturation  /api/commandes/CMD-0001        -> 200 amont=/commandes/CMD-0001 consommateur=facturation cleTransmise=False
+  OK     pharmacie    /api/commandes/CMD-0001        -> 200 amont=/commandes/CMD-0001 consommateur=pharmacie cleTransmise=False
+  OK     admin        /api/commandes/CMD-0001        -> 200 amont=/commandes/CMD-0001 consommateur=admin cleTransmise=False
+  OK     accueil      /api/workflow/engine           -> 200 amont=/engine-rest/engine consommateur=accueil cleTransmise=False
+  OK     soins        /api/workflow/engine           -> 200 amont=/engine-rest/engine consommateur=soins cleTransmise=False
+  OK     facturation  /api/workflow/engine           -> 200 amont=/engine-rest/engine consommateur=facturation cleTransmise=False
+  OK     pharmacie    /api/workflow/engine           -> 200 amont=/engine-rest/engine consommateur=pharmacie cleTransmise=False
+  OK     admin        /api/workflow/engine           -> 200 amont=/engine-rest/engine consommateur=admin cleTransmise=False
+  OK     accueil      /api/esb-soins/health          -> 403 (refus attendu)
+  OK     soins        /api/esb-soins/health          -> 200 amont=/esb-soins/health consommateur=soins cleTransmise=False
+  OK     facturation  /api/esb-soins/health          -> 403 (refus attendu)
+  OK     pharmacie    /api/esb-soins/health          -> 403 (refus attendu)
+  OK     admin        /api/esb-soins/health          -> 200 amont=/esb-soins/health consommateur=admin cleTransmise=False
+  OK     accueil      /api/esb-gestion/health        -> 403 (refus attendu)
+  OK     soins        /api/esb-gestion/health        -> 403 (refus attendu)
+  OK     facturation  /api/esb-gestion/health        -> 200 amont=/esb-gestion/health consommateur=facturation cleTransmise=False
+  OK     pharmacie    /api/esb-gestion/health        -> 200 amont=/esb-gestion/health consommateur=pharmacie cleTransmise=False
+  OK     admin        /api/esb-gestion/health        -> 200 amont=/esb-gestion/health consommateur=admin cleTransmise=False
+
+3. Limite de debit (rafale de 10 requetes en moins d'une seconde, attendu au moins un 429)
+  OK     codes : 200 200 200 200 200 429 429 429 429 429  (5 x 429)
+
+Bilan : 53 OK, 0 KO, 0 avertissement(s)
+

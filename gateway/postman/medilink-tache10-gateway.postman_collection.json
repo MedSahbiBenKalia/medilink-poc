@@ -1,0 +1,800 @@
+{
+  "info": {
+    "name": "MediLink - Tache 10 - API Gateway Kong",
+    "description": "Point d'entree unique http://<PC4>:8000/api/... avec l'en-tete apikey (une cle par role).\nVariables : gateway (plan B http://localhost:8000, demo http://192.168.1.14:8000), kongAdmin, et les 5 cles.\nDossier 1 : a montrer en demo (401, 403, 429). Dossiers 2 et 3 : parcours des processus via la gateway.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "kongAdmin",
+      "value": "http://localhost:8001"
+    },
+    {
+      "key": "cleAccueil",
+      "value": "cle-accueil"
+    },
+    {
+      "key": "cleSoins",
+      "value": "cle-soins"
+    },
+    {
+      "key": "cleFacturation",
+      "value": "cle-facturation"
+    },
+    {
+      "key": "clePharmacie",
+      "value": "cle-pharmacie"
+    },
+    {
+      "key": "cleAdmin",
+      "value": "cle-admin"
+    },
+    {
+      "key": "ipg",
+      "value": "IPG-0001"
+    },
+    {
+      "key": "sejourId",
+      "value": "SEJ-0001"
+    },
+    {
+      "key": "bordereauId",
+      "value": "BRD-0001"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Securite (demo)",
+      "item": [
+        {
+          "name": "Sans cle -> 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway}}/api/patients/{{ipg}}",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{ipg}}"
+              ]
+            },
+            "description": "A montrer en demo : aucune requete ne passe sans cle."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Refus sans cle : 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cle inconnue -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{clePirate}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/patients/{{ipg}}",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{ipg}}"
+              ]
+            },
+            "description": "La variable clePirate n'existe pas : Postman envoie la valeur litterale, inconnue de Kong."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Refus cle inconnue : 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pharmacie lit une facture -> 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{clePharmacie}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/factures/FAC-0001",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "factures",
+                "FAC-0001"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Role non autorise : 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accueil lit un patient -> passe",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{cleAccueil}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/patients/{{ipg}}",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{ipg}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Limite de debit (lancer 10 fois dans le Runner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{cleAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/workflow/engine",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "workflow",
+                "engine"
+              ]
+            },
+            "description": "Runner : 10 iterations, delai 0 ms. Au-dela de 5 requetes par seconde et par role, Kong repond 429."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 ou 429 (limite atteinte)', () => pm.expect(pm.response.code).to.be.oneOf([200, 429]));",
+                  "console.log('code', pm.response.code, 'restant/s', pm.response.headers.get('X-RateLimit-Remaining-Second'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Processus 1 via la gateway (IPG-0001, nominal)",
+      "item": [
+        {
+          "name": "Accueil - lire le patient",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{cleAccueil}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/patients/{{ipg}}",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{ipg}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accueil - verifier les droits",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{cleAccueil}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/couvertures/verification",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "couvertures",
+                "verification"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ipg\": \"{{ipg}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accueil - lits libres",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{cleAccueil}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/lits/libres",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "lits",
+                "libres"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accueil - definition du processus 1 (Camunda)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{cleAccueil}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/workflow/process-definition/key/processus1-admission-facturation",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "workflow",
+                "process-definition",
+                "key",
+                "processus1-admission-facturation"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accueil - taches en attente (Camunda)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{cleAccueil}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/workflow/task?candidateGroup=accueil",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "workflow",
+                "task"
+              ],
+              "query": [
+                {
+                  "key": "candidateGroup",
+                  "value": "accueil"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Soins - actes du sejour",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{cleSoins}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/sejours/{{sejourId}}/actes",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "sejours",
+                "{{sejourId}}",
+                "actes"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Soins - valider la sortie",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{cleSoins}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/sejours/{{sejourId}}/sortie",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "sejours",
+                "{{sejourId}}",
+                "sortie"
+              ]
+            },
+            "description": "Declenche sortieValidee : Sejour -> ESB Soins -> Camunda."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Facturation - lire la facture",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{cleFacturation}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/factures/FAC-0001",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "factures",
+                "FAC-0001"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Facturation - instances du processus 1",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{cleFacturation}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/workflow/process-instance?processDefinitionKey=processus1-admission-facturation",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "workflow",
+                "process-instance"
+              ],
+              "query": [
+                {
+                  "key": "processDefinitionKey",
+                  "value": "processus1-admission-facturation"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Processus 2 via la gateway (PARA500)",
+      "item": [
+        {
+          "name": "Pharmacie - stock PARA500",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{clePharmacie}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/stocks/PARA500",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "stocks",
+                "PARA500"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pharmacie - instances du processus 2",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{clePharmacie}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/workflow/process-instance?processDefinitionKey=processus2-reapprovisionnement",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "workflow",
+                "process-instance"
+              ],
+              "query": [
+                {
+                  "key": "processDefinitionKey",
+                  "value": "processus2-reapprovisionnement"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pharmacie - taches en attente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{clePharmacie}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/workflow/task?candidateGroup=pharmacie",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "workflow",
+                "task"
+              ],
+              "query": [
+                {
+                  "key": "candidateGroup",
+                  "value": "pharmacie"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pharmacie - lire la commande",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{clePharmacie}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/commandes/CMD-0001",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "commandes",
+                "CMD-0001"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kong laisse passer (ni 401, ni 403, ni 429)', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403, 429]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Kong admin (lecture, PC4)",
+      "item": [
+        {
+          "name": "Routes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{kongAdmin}}/routes",
+              "host": [
+                "{{kongAdmin}}"
+              ],
+              "path": [
+                "routes"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"admin Kong OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consommateurs (roles)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{kongAdmin}}/consumers",
+              "host": [
+                "{{kongAdmin}}"
+              ],
+              "path": [
+                "consumers"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"admin Kong OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Plugins",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{kongAdmin}}/plugins",
+              "host": [
+                "{{kongAdmin}}"
+              ],
+              "path": [
+                "plugins"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"admin Kong OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
