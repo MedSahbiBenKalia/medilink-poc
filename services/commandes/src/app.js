@@ -1,4 +1,5 @@
 const express = require('express');
+const { journalRequetes } = require('./journal');
 const { pool, withTransaction } = require('./db');
 const { HttpError, wrap } = require('./errors');
 const { nextCommandeId } = require('./ids');
@@ -26,6 +27,7 @@ async function lireCommande(db, id, forUpdate = false) {
 
 function createApp() {
   const app = express();
+  app.use(journalRequetes('commandes'));
   app.use(express.json());
 
   app.get('/health', wrap(async (req, res) => {

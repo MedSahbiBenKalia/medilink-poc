@@ -2,6 +2,7 @@
 // gestion des erreurs au format { "erreur": "..." } et démarrage sur 0.0.0.0.
 const express = require('express');
 const cors = require('cors');
+const { journalRequetes } = require('./journal');
 
 // Erreur métier avec un code HTTP (ex. throw new ErreurHttp(404, 'Séjour inconnu')).
 class ErreurHttp extends Error {
@@ -14,6 +15,7 @@ class ErreurHttp extends Error {
 // Crée une app Express avec CORS (formulaires Camunda dans le navigateur), JSON et GET /health.
 function creerApp(nomService) {
   const app = express();
+  app.use(journalRequetes(nomService));
   app.use(cors());
   app.use(express.json());
   app.get('/health', (req, res) => res.json({ statut: 'ok', service: nomService }));

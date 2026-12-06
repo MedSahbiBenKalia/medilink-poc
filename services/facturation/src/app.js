@@ -1,4 +1,5 @@
 const express = require('express');
+const { journalRequetes } = require('./journal');
 const config = require('./config');
 const { pool, withTransaction } = require('./db');
 const { HttpError, wrap } = require('./errors');
@@ -62,6 +63,7 @@ async function bordereauJson(db, b) {
 
 function createApp() {
   const app = express();
+  app.use(journalRequetes('facturation'));
   app.use(express.json());
 
   app.get('/health', wrap(async (req, res) => {
