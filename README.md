@@ -15,6 +15,7 @@ Contrat commun (ports, URL, formats, donnees de test) : [`interfaces.md`](interf
 | [`bpmn/`](bpmn/README.md) | processus Camunda 1 et 2 (8080) |
 | [`mocks/`](mocks/README.md) | CNAM, assureur, portail, fournisseur, generateur DossierSoins |
 | [`gateway/`](gateway/README.md) | Kong (8000) |
+| [`panel/`](panel/README.md) | panneau de pilotage web : tout demarrer et jouer les processus en un clic (PC, multi-PC, telephone) |
 | [`docs/`](docs/demo.md) | script de demo, [plan reseau](docs/reseau.md), [deploiement multi-machine](docs/multi-machine.md) |
 
 ## Lancer sur un seul PC
