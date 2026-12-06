@@ -42,8 +42,9 @@ function briques(cfg, machine) {
     { id: 'couverture', nom: 'Service Couverture', groupe: 'Services', type: 'process', cwd: svc('patient-couverture'), cmd: 'npm run couverture', ports: [8092], demarrageS: 40 },
     { id: 'sejour', nom: 'Service Sejour & Actes', groupe: 'Services', type: 'process', cwd: svc('sejour-pharmacie'), cmd: 'npm run sejour', ports: [8093], demarrageS: 40 },
     { id: 'stock', nom: 'Service Stock Pharmacie', groupe: 'Services', type: 'process', cwd: svc('sejour-pharmacie'), cmd: 'npm run stock', ports: [8094], demarrageS: 40 },
-    { id: 'facturation', nom: 'Service Facturation', groupe: 'Services', type: 'process', cwd: svc('facturation'), cmd: 'npm start', ports: [8095], demarrageS: 40 },
-    { id: 'commandes', nom: 'Service Commandes', groupe: 'Services', type: 'process', cwd: svc('commandes'), cmd: 'npm start', ports: [8096], demarrageS: 40 },
+    // PORT explicite : sur Railway la variable PORT est deja definie (8080) et dotenv ne l'ecrase pas.
+    { id: 'facturation', nom: 'Service Facturation', groupe: 'Services', type: 'process', cwd: svc('facturation'), cmd: 'npm start', env: { PORT: '8095' }, ports: [8095], demarrageS: 40 },
+    { id: 'commandes', nom: 'Service Commandes', groupe: 'Services', type: 'process', cwd: svc('commandes'), cmd: 'npm start', env: { PORT: '8096' }, ports: [8096], demarrageS: 40 },
     {
       id: 'cnam',
       nom: 'Faux CNAM SOAP (SoapUI)',

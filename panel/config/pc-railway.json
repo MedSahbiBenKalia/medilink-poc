@@ -1,0 +1,56 @@
+{
+  "_aide": [
+    "PC Windows (tout sauf les 6 services) + machine Linux Railway (les 6 services), reliees par Tailscale.",
+    "Le MEME fichier est utilise sur les deux machines. PC : start-panel.ps1 -Config config/pc-railway.json -Machine local",
+    "Railway : bash deploy/vm1-linux-panel.sh (lance le panneau avec --machine railway).",
+    "Jeton : pas dans ce fichier. Mettre le MEME jeton dans panel/.token sur chaque machine (voir deploy/docs/railway-troubleshooting.md).",
+    "Adresses Tailscale : PC = 100.106.0.1, Railway = 100.106.0.2. Les URL de 'urls' sont ecrites dans les .env des services (Railway) et dans Kong / les ESB (PC) : toujours des adresses Tailscale, jamais localhost."
+  ],
+  "panelPort": 7070,
+  "bind": "0.0.0.0",
+  "defaultMachine": "local",
+  "muleArgs": "-M-Denv=local",
+  "machines": [
+    {
+      "id": "local",
+      "label": "PC - Integration et donnees",
+      "panelUrl": "http://100.106.0.1:7070",
+      "infraProfile": "all",
+      "components": ["infra", "cnam", "mockoon", "dossiersoins", "camunda", "esb", "gateway"]
+    },
+    {
+      "id": "railway",
+      "label": "Railway - Services metier (Linux)",
+      "panelUrl": "http://100.106.0.2:7070",
+      "components": ["patient", "couverture", "sejour", "stock", "facturation", "commandes"]
+    }
+  ],
+  "urls": {
+    "camunda": "http://100.106.0.1:8080",
+    "patient": "http://100.106.0.2:8091",
+    "couverture": "http://100.106.0.2:8092",
+    "sejour": "http://100.106.0.2:8093",
+    "stock": "http://100.106.0.2:8094",
+    "facturation": "http://100.106.0.2:8095",
+    "commandes": "http://100.106.0.2:8096",
+    "esbSoins": "http://100.106.0.1:8081/esb-soins",
+    "esbGestion": "http://100.106.0.1:8082/esb-gestion",
+    "dossiersoins": "http://100.106.0.1:8105",
+    "cnam": "http://100.106.0.1:8101",
+    "assureur": "http://100.106.0.1:8102",
+    "portail": "http://100.106.0.1:8103",
+    "fournisseur": "http://100.106.0.1:8104",
+    "kong": "http://100.106.0.1:8000",
+    "kongManager": "http://100.106.0.1:8002",
+    "rabbitmq": "http://100.106.0.1:15672",
+    "mailpit": "http://100.106.0.1:8025"
+  },
+  "paths": {
+    "camundaRun": "C:/camunda",
+    "soapuiBin": "C:/Program Files/SmartBear/SoapUI-5.10.1/bin",
+    "muleHome": "C:/AnypointStudio/plugins/org.mule.tooling.server.4.13.ee_7.25.0.202611031411/mule",
+    "anypointStudio": "C:/AnypointStudio/AnypointStudio.exe",
+    "sageDir": "C:/medilink/sage/import",
+    "dossiersoinsRoot": "~/medilink/dossiersoins"
+  }
+}

@@ -255,6 +255,7 @@ module.exports = function creerMachine(cfg) {
       nom: 'Liberer les ports (arreter PostgreSQL / RabbitMQ Windows)',
       groupe: 'Administrateur',
       admin: true,
+      visible: R.WINDOWS,
       fn: async (log) => (await R.powershellAdmin(SCRIPTS.libererPorts, { log })).code === 0,
     },
     {
@@ -262,6 +263,7 @@ module.exports = function creerMachine(cfg) {
       nom: `Autoriser le panneau (port ${cfg.port}) depuis Tailscale`,
       groupe: 'Administrateur',
       admin: true,
+      visible: R.WINDOWS,
       fn: async (log) =>
         (
           await R.powershellAdmin(
@@ -277,7 +279,7 @@ module.exports = function creerMachine(cfg) {
       nom: `Ouvrir les ports MediLink de ce PC (${portsMachine.join(', ') || 'aucun'})`,
       groupe: 'Administrateur',
       admin: true,
-      visible: portsMachine.length > 0,
+      visible: R.WINDOWS && portsMachine.length > 0,
       fn: async (log) =>
         (
           await R.powershellAdmin(

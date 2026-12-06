@@ -381,9 +381,27 @@ async function attendrePorts(ports, secondes, log, idGere) {
   return false;
 }
 
-// Proprietaires des ports en ecoute (Windows) : [{ port, pid, nom }]
+// Lecture de la sortie de `ss -H -tlnp` (Linux) : [{ port, pid, nom }] pour les ports demandes
+function analyserSs(texte, ports) {
+  const resultat = [];
+  for (const l of texte.split(/\r?\n/)) {
+    const colonnes = l.trim().split(/\s+/);
+    const local = colonnes[3] || '';
+    const port = Number(local.slice(local.lastIndexOf(':') + 1));
+    if (!ports.includes(port)) continue;
+    const m = l.match(/users:\(\("([^"]+)",pid=(\d+)/);
+    if (m) resultat.push({ port, pid: Number(m[2]), nom: m[1] });
+  }
+  return resultat;
+}
+
+// Proprietaires des ports en ecoute : [{ port, pid, nom }] (Windows : PowerShell, Linux : ss)
 async function proprietairesPorts(ports) {
-  if (!WINDOWS || ports.length === 0) return [];
+  if (ports.length === 0) return [];
+  if (!WINDOWS) {
+    const r = await executer('ss -H -tlnp', { delaiMs: 15000 });
+    return r.code === 0 ? analyserSs(r.lignes.join('\n'), ports) : [];
+  }
   const r = await powershell(
     `Get-NetTCPConnection -State Listen -LocalPort ${ports.join(',')} -ErrorAction SilentlyContinue | ` +
       `Sort-Object LocalPort,OwningProcess -Unique | ForEach-Object { ` +
@@ -429,6 +447,7 @@ module.exports = {
   portLocalOuvert,
   attendrePorts,
   proprietairesPorts,
+  analyserSs,
   libererPorts,
   tuerArbre,
 };
