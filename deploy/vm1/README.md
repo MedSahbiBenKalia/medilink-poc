@@ -71,3 +71,15 @@ tail -F /app/logs/panel.log                                                     
 
 Cause fréquente : après un redémarrage de la machine, Tailscale revient en mode « userspace » (pas d'interface
 `tailscale0`). `status.sh` le signale. Voir [../docs/railway-troubleshooting.md](../docs/railway-troubleshooting.md).
+
+## Tester les services depuis le PC
+
+Le script `deploy/tests/test-services.ps1` (PowerShell, à lancer **sur le PC**) envoie une série de requêtes aux 6 services
+et affiche `[OK]` / `[KO]` pour chacune :
+
+```powershell
+.\deploy\tests\test-services.ps1              # lecture seule + erreurs de validation (ne modifie rien)
+.\deploy\tests\test-services.ps1 -Ecriture    # + crée un patient, des factures, un bordereau, une commande
+.\deploy\tests\test-services.ps1 -Sejour      # + séjour complet, consommation, réception, sortie (ESB Soins requis)
+.\deploy\tests\test-services.ps1 -Esb         # + vérification des droits via l'ESB Soins et la CNAM
+```
