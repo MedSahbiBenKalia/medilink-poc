@@ -2,8 +2,8 @@
 # VM1 (Railway, Linux) : configure et demarre les 6 services Node MediLink.
 #
 # Usage (depuis la racine du depot, apres un `git pull`) :
-#   bash deploy/vm1-linux-start.sh
-#   PC=100.106.0.1 bash deploy/vm1-linux-start.sh     # autre adresse du PC
+#   bash deploy/vm1/start-services.sh
+#   PC=100.106.0.1 bash deploy/vm1/start-services.sh     # autre adresse du PC
 #
 # Prerequis :
 #   - tailscaled en mode tun (interface tailscale0), voir deploy/docs/railway-troubleshooting.md
@@ -14,7 +14,7 @@
 # Logs : /app/logs/<service>.log
 
 PC="${PC:-100.106.0.1}"                      # adresse Tailscale du PC (infra + ESB)
-RACINE="$(cd "$(dirname "$0")/.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
 SVC="$RACINE/services"
 LOGS="${LOGS:-/app/logs}"
 mkdir -p "$LOGS"

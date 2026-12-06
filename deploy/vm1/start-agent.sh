@@ -3,17 +3,17 @@
 # Le panneau du PC peut alors demarrer / arreter / suivre les 6 services depuis son interface.
 #
 # Usage (depuis la racine du depot, apres un `git pull`) :
-#   bash deploy/vm1-linux-panel.sh
+#   bash deploy/vm1/start-agent.sh
 #
 # Prerequis :
 #   - panel/.token contient le MEME jeton que sur le PC :  echo "<jeton>" > panel/.token
 #   - tailscaled en mode tun (voir deploy/docs/railway-troubleshooting.md)
-#   - les .env des services existent (premier lancement : bash deploy/vm1-linux-start.sh, qui installe aussi les dependances)
+#   - les .env des services existent (premier lancement : bash deploy/vm1/start-services.sh, qui installe aussi les dependances)
 #
 # Le panneau ecrit lui-meme les cles des .env (adresses du PC, ESB, RabbitMQ) a partir de config/pc-railway.json
 # a chaque demarrage d'un service. Logs du panneau : /app/logs/panel.log ; logs des services : panel/logs/<service>.log
 
-RACINE="$(cd "$(dirname "$0")/.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
 LOGS="${LOGS:-/app/logs}"
 mkdir -p "$LOGS"
 
@@ -23,7 +23,7 @@ if [ ! -s "$RACINE/panel/.token" ] && [ -z "$PANEL_TOKEN" ]; then
   exit 1
 fi
 
-pkill -f "panel/server.js" 2>/dev/null
+pkill -f "server.js --config config/pc-railway.json" 2>/dev/null
 sleep 1
 
 cd "$RACINE/panel" || exit 1

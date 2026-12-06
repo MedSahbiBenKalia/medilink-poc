@@ -2,7 +2,7 @@
   "_aide": [
     "PC Windows (tout sauf les 6 services) + machine Linux Railway (les 6 services), reliees par Tailscale.",
     "Le MEME fichier est utilise sur les deux machines. PC : start-panel.ps1 -Config config/pc-railway.json -Machine local",
-    "Railway : bash deploy/vm1-linux-panel.sh (lance le panneau avec --machine railway).",
+    "Railway : bash deploy/vm1/start-agent.sh (lance le panneau avec --machine railway).",
     "Jeton : pas dans ce fichier. Mettre le MEME jeton dans panel/.token sur chaque machine (voir deploy/docs/railway-troubleshooting.md).",
     "Adresses Tailscale : PC = 100.106.0.1, Railway = 100.106.0.2. Les URL de 'urls' sont ecrites dans les .env des services (Railway) et dans Kong / les ESB (PC) : toujours des adresses Tailscale, jamais localhost."
   ],
