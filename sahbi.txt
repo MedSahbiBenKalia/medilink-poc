@@ -1,0 +1,1 @@
+panel\start-panel.ps1 -Config config/pc-railway.json -Machine local

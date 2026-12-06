@@ -51,10 +51,16 @@ function tuerArbre(pid) {
     if (WINDOWS) {
       execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => resolve());
     } else {
+      // Groupe de processus si le programme en est le chef (lance par le panneau), sinon le processus seul
+      // (lance hors du panneau, par exemple par un script : il partage alors le groupe du script).
       try {
         process.kill(-pid, 'SIGTERM');
       } catch {
-        /* deja fini */
+        try {
+          process.kill(pid, 'SIGTERM');
+        } catch {
+          /* deja fini */
+        }
       }
       resolve();
     }
