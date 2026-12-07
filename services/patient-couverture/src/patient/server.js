@@ -107,4 +107,6 @@ async function modifierPatient(req, res) {
 app.patch('/patients/:ipg', modifierPatient);
 app.put('/patients/:ipg', modifierPatient);
 
+const bdd = (url) => { const u = new URL(url); return `${u.host}${u.pathname}`; };
 demarrer(app, config.patientPort, 'patient');
+console.log(`[patient] BDD ${bdd(config.dbUrl)}`);

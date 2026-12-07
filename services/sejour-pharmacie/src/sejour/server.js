@@ -243,4 +243,6 @@ app.put('/sejours/:sejourId/sortie', async (req, res) => {
 });
 
 console.log(`[sejour] mode ESB : ${config.esbMode}`);
+const bdd = (url) => { const u = new URL(url); return `${u.host}${u.pathname}`; };
 demarrer(app, config.sejourPort, 'sejour');
+console.log(`[sejour] BDD ${bdd(config.dbSoinsUrl)}`);
