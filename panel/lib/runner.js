@@ -395,8 +395,10 @@ function analyserSs(texte, ports) {
     const local = colonnes[3] || '';
     const port = Number(local.slice(local.lastIndexOf(':') + 1));
     if (!ports.includes(port)) continue;
+    if (resultat.some((x) => x.port === port)) continue; // meme port en IPv4 et IPv6
     const m = l.match(/users:\(\("([^"]+)",pid=(\d+)/);
-    if (m) resultat.push({ port, pid: Number(m[2]), nom: m[1] });
+    // Sans "users:" le programme appartient a un autre utilisateur (ex. docker-proxy, root) : le port est pris quand meme.
+    resultat.push(m ? { port, pid: Number(m[2]), nom: m[1] } : { port, pid: 0, nom: 'docker ou autre utilisateur' });
   }
   return resultat;
 }
