@@ -10,7 +10,7 @@ const WINDOWS = process.platform === 'win32';
 const SANS_ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
 
 // Processus que le panneau ne doit jamais tuer quand il libere un port (Docker publie les ports des conteneurs).
-const INTOUCHABLES = /^(com\.docker\.backend|com\.docker\.proxy|vpnkit|wslrelay|wsl|docker|dockerd|System|Idle|svchost)$/i;
+const INTOUCHABLES = /^(com\.docker\.backend|com\.docker\.proxy|vpnkit|wslrelay|wsl|docker|dockerd|docker-proxy|System|Idle|svchost)$/i;
 
 // ---------------------------------------------------------------- tampon circulaire de journal
 class Tampon {

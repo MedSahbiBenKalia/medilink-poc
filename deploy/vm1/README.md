@@ -44,6 +44,8 @@ bash deploy/vm1/start-agent.sh
 - Crée chaque `.env` à partir de `.env.example` s'il n'existe pas, y écrit l'adresse du PC (base de données, ESB Soins,
   RabbitMQ), puis lance les services en arrière-plan.
 - Autre adresse du PC : `PC=100.106.0.5 bash deploy/vm1/start-services.sh`.
+- Données (PostgreSQL, RabbitMQ) sur la VM2 Azure : `DATA=100.106.0.3 bash deploy/vm1/start-services.sh`
+  (ESB Soins reste sur `PC`). Voir [../vm2/README.md](../vm2/README.md).
 - Logs : `/app/logs/<service>.log`. Fait un contrôle `/health` de chaque port à la fin.
 - Ne fait pas de `git pull` : le faire avant.
 

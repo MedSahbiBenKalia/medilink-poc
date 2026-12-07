@@ -75,6 +75,8 @@ module.exports = function creerMachine(cfg) {
     const genants = proprietaires.filter((p) => !R.INTOUCHABLES.test(p.nom));
     if (genants.length === 0) return;
     for (const g of genants) log(`   port ${g.port} deja pris par ${g.nom} (PID ${g.pid})`);
+    // Linux (VM2 Azure) : pas de liberation automatique, on laisse docker compose signaler le conflit.
+    if (!R.WINDOWS) return;
     log('   => liberation des ports (arret des services Windows PostgreSQL / RabbitMQ)');
     await R.powershellAdmin(SCRIPTS.libererPorts, { log });
   }

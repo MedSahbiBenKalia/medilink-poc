@@ -1,1 +1,7 @@
 panel\start-panel.ps1 -Config config/pc-railway.json -Machine local
+
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+
+winget install Tailscale.Tailscale
+tailscale up
