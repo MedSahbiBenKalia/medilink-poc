@@ -10,9 +10,10 @@
 #   - tailscaled en mode tun (voir deploy/docs/railway-troubleshooting.md)
 #   - les .env des services existent (premier lancement : bash deploy/vm1/start-services.sh, qui installe aussi les dependances)
 #
-# Le panneau ecrit lui-meme les cles des .env (adresses du PC, ESB, RabbitMQ) a partir de config/pc-railway.json
+# Le panneau ecrit lui-meme les cles des .env (adresses du PC, ESB, RabbitMQ) a partir de la config choisie (par defaut config/pc-3vm.json ; etape 1 : CONFIG=config/pc-1vm.json)
 # a chaque demarrage d'un service. Logs du panneau : /app/logs/panel.log ; logs des services : panel/logs/<service>.log
 
+CONFIG="${CONFIG:-config/pc-3vm.json}"   # le MEME fichier que sur le PC (pc-1vm, pc-2vm ou pc-3vm)
 RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
 LOGS="${LOGS:-/app/logs}"
 mkdir -p "$LOGS"
@@ -23,11 +24,11 @@ if [ ! -s "$RACINE/panel/.token" ] && [ -z "$PANEL_TOKEN" ]; then
   exit 1
 fi
 
-pkill -f "server.js --config config/pc-railway.json" 2>/dev/null
+pkill -f "server.js --config" 2>/dev/null
 sleep 1
 
 cd "$RACINE/panel" || exit 1
-nohup node server.js --config config/pc-railway.json --machine railway > "$LOGS/panel.log" 2>&1 &
+nohup node server.js --config "$CONFIG" --machine railway > "$LOGS/panel.log" 2>&1 &
 sleep 2
 cat "$LOGS/panel.log"
 curl -s -m 5 localhost:7070/api/m/railway/etat | head -c 300; echo

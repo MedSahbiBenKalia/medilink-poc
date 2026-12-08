@@ -19,6 +19,7 @@ Commandes 8096) et, en option, l'**agent du panneau** (port 7070) qui permet au 
 | `start-agent.sh` | Démarre l'agent du panneau (port 7070). Relançable : il remplace l'agent déjà lancé. |
 | `stop-agent.sh` | Arrête l'agent du panneau. Les services continuent de tourner. |
 | `status.sh` | Liste les services (patient, couverture, séjour, stock, facturation, commandes) : en marche ou arrêté, pid, réponse de `/health`. Indique aussi l'agent et Tailscale. |
+| `check-install.sh` | Dit ce qui est installé ou manquant (Node, Git, Tailscale en mode tun, dépôt, `.env` et `node_modules` des services, jeton). Ne modifie rien. |
 | `ports.sh` | Liste tous les ports en écoute avec le programme qui les tient. Les ports MediLink sont marqués d'une `*`. |
 
 ## Premier démarrage
@@ -50,7 +51,7 @@ bash deploy/vm1/start-agent.sh
 - Ne fait pas de `git pull` : le faire avant.
 
 **`start-agent.sh`**
-- Lance `panel/server.js --config config/pc-railway.json --machine railway` en arrière-plan.
+- Lance `panel/server.js --config "$CONFIG" --machine railway` en arrière-plan. `CONFIG` vaut `config/pc-3vm.json` par défaut ; à l'étape 1 : `CONFIG=config/pc-1vm.json bash deploy/vm1/start-agent.sh`.
 - Refuse de démarrer sans jeton (`panel/.token`, ou variable `PANEL_TOKEN`).
 - Log : `/app/logs/panel.log`.
 - Les services démarrés **par le panneau** écrivent dans `panel/logs/<service>.log`.
@@ -76,12 +77,12 @@ Cause fréquente : après un redémarrage de la machine, Tailscale revient en mo
 
 ## Tester les services depuis le PC
 
-Le script `deploy/tests/test-services.ps1` (PowerShell, à lancer **sur le PC**) envoie une série de requêtes aux 6 services
+Le script `deploy/tests/vm1/test-services.ps1` (PowerShell, à lancer **sur le PC**) envoie une série de requêtes aux 6 services
 et affiche `[OK]` / `[KO]` pour chacune :
 
 ```powershell
-.\deploy\tests\test-services.ps1              # lecture seule + erreurs de validation (ne modifie rien)
-.\deploy\tests\test-services.ps1 -Ecriture    # + crée un patient, des factures, un bordereau, une commande
-.\deploy\tests\test-services.ps1 -Sejour      # + séjour complet, consommation, réception, sortie (ESB Soins requis)
-.\deploy\tests\test-services.ps1 -Esb         # + vérification des droits via l'ESB Soins et la CNAM
+.\deploy\tests\vm1\test-services.ps1              # lecture seule + erreurs de validation (ne modifie rien)
+.\deploy\tests\vm1\test-services.ps1 -Ecriture    # + crée un patient, des factures, un bordereau, une commande
+.\deploy\tests\vm1\test-services.ps1 -Sejour      # + séjour complet, consommation, réception, sortie (ESB Soins requis)
+.\deploy\tests\vm1\test-services.ps1 -Esb         # + vérification des droits via l'ESB Soins et la CNAM
 ```

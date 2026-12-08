@@ -71,7 +71,7 @@ Les bases de la VM2 partent **vides** (scripts `infra/postgres/init`) : les donn
 
 1. **PC** : arrêter l'infra du PC (panneau : PostgreSQL, RabbitMQ, Mailpit > Arrêter), *avant* de modifier la configuration
    (ensuite le panneau du PC ne la gère plus).
-2. **Configuration** `panel/config/pc-railway.json` :
+2. **Configuration** : passer de `panel/config/pc-1vm.json` à `panel/config/pc-2vm.json` (déjà dans le dépôt) ; en résumé la différence :
    - retirer `"infra"` des composants de la machine `local` ;
    - ajouter la machine :
      ```json
@@ -86,11 +86,11 @@ Les bases de la VM2 partent **vides** (scripts `infra/postgres/init`) : les donn
    - `urls.rabbitmq` → `http://100.106.0.3:15672`, `urls.mailpit` → `http://100.106.0.3:8025`.
    - commit, push, puis `git pull` sur le PC, Railway et la VM2.
 3. **VM2** : `echo "<jeton>" > panel/.token` (le même que sur le PC), puis `bash deploy/vm2/start-agent.sh`.
-4. **PC** : relancer le panneau (`panel\start-panel.ps1 -Config config/pc-railway.json -Machine local`),
+4. **PC** : relancer le panneau (`panel\start-panel.ps1 -Config config/pc-2vm.json -Machine local`),
    « Appliquer la configuration », puis redémarrer **ESB** (nouvelle adresse RabbitMQ / Mailpit).
 5. **Railway** : `git pull`, puis redémarrer les 6 services depuis le panneau du PC
    (ou `DATA=100.106.0.3 bash deploy/vm1/start-services.sh`).
-6. **Tests** : `deploy/tests/test-services.ps1` (mode sûr), puis processus 1 et 2 depuis le panneau.
+6. **Tests** : `deploy/tests/vm1/test-services.ps1` (mode sûr) et `deploy/tests/vm2/test-data.ps1`, puis processus 1 et 2 depuis le panneau.
 
 Retour arrière : remettre `"infra"` sur `local`, retirer `vm2`, remettre les `urls` sur `100.106.0.1`, refaire 4 et 5.
 
@@ -101,7 +101,18 @@ Retour arrière : remettre `"infra"` sur `local`, retirer `vm2`, remettre les `u
 | `install.sh` | Installe Docker, Node.js 22 et Tailscale (une fois). |
 | `start-data.sh` | Crée `infra/.env` s'il manque, démarre les 3 conteneurs, attend qu'ils soient prêts, affiche l'état. |
 | `stop-data.sh` | Arrête les conteneurs. Les données sont gardées (`down -v` pour tout effacer). |
+| `check-install.sh` | Dit ce qui est installé ou manquant (Docker, Node, Git, Tailscale, `infra/.env`, jeton, conteneurs). Ne modifie rien ; `install.sh` installe le reste. |
 | `status.sh` | Conteneurs, ports, bases présentes, agent du panneau, adresse Tailscale. |
 | `start-agent.sh` / `stop-agent.sh` | Agent du panneau (machine `vm2`, port 7070, log `~/logs/panel.log`). |
 
 Logs des conteneurs : `cd ~/medilink-poc/infra && docker compose --profile all logs -f --tail 20`.
+
+## Tests (depuis le PC)
+
+```powershell
+.\deploy\tests\vm2\test-data.ps1              # ports, 3 bases et leurs tables, RabbitMQ (API), Mailpit (API), agent
+.\deploy\tests\vm2\test-data.ps1 -Ecriture    # + envoie un courriel de test à Mailpit puis le supprime
+.\deploy\tests\vm2\test-data.ps1 -Hote localhost   # données sur le PC (étape 1)
+```
+
+Le mot de passe est lu dans `infra\.env` (jamais affiché) ; sinon `-MotDePasse`.

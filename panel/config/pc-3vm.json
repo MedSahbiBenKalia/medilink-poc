@@ -1,10 +1,10 @@
 {
   "_aide": [
-    "3 machines reliees par Tailscale : PC Windows (ESB, Camunda, mocks, Kong), Railway Linux (les 6 services), VM2 Azure Ubuntu (PostgreSQL, RabbitMQ, Mailpit).",
-    "Le MEME fichier est utilise sur les deux machines. PC : start-panel.ps1 -Config config/pc-railway.json -Machine local",
-    "Railway : bash deploy/vm1/start-agent.sh (--machine railway). VM2 Azure : bash deploy/vm2/start-agent.sh (--machine vm2).",
+    "Etape 3 = etape 2 + VM3 Azure Windows : le faux CNAM SOAP et Mockoon (assureur, portail, fournisseur) quittent le PC pour la VM3.",
+    "Le MEME fichier est utilise sur toutes les machines. PC : panel/start-panel.ps1 -Config config/pc-3vm.json -Machine local",
+    "Agents : VM1 bash deploy/vm1/start-agent.sh | VM2 bash deploy/vm2/start-agent.sh | VM3 powershell deploy/vm3/start-agent.ps1 (chacun accepte CONFIG=config/pc-3vm.json, -Config pour VM3).",
     "Jeton : pas dans ce fichier. Mettre le MEME jeton dans panel/.token sur chaque machine (voir deploy/docs/railway-troubleshooting.md).",
-    "Adresses Tailscale : PC = 100.106.0.1, Railway = 100.106.0.2, VM2 = 100.106.0.3. Les URL de 'urls' sont ecrites dans les .env des services (Railway) et dans Kong / les ESB (PC) : toujours des adresses Tailscale, jamais localhost."
+    "Adresses Tailscale : PC = 100.106.0.1, VM1 Railway = 100.106.0.2, VM2 = 100.106.0.3, VM3 = 100.106.0.4. Les URL de 'urls' sont ecrites dans les .env des services (VM1) et dans Kong / les ESB (PC) : toujours des adresses Tailscale, jamais localhost."
   ],
   "panelPort": 7070,
   "bind": "0.0.0.0",
@@ -13,14 +13,13 @@
   "machines": [
     {
       "id": "local",
-      "label": "PC - Integration et donnees",
+      "label": "PC - Integration",
       "panelUrl": "http://100.106.0.1:7070",
-      "infraProfile": "all",
-      "components": ["cnam", "mockoon", "dossiersoins", "camunda", "esb", "gateway"]
+      "components": ["dossiersoins", "camunda", "esb", "gateway"]
     },
     {
       "id": "railway",
-      "label": "Railway - Services metier (Linux)",
+      "label": "VM1 Railway - Services metier (Linux)",
       "panelUrl": "http://100.106.0.2:7070",
       "components": ["patient", "couverture", "sejour", "stock", "facturation", "commandes"]
     },
@@ -30,6 +29,12 @@
       "panelUrl": "http://100.106.0.3:7070",
       "infraProfile": "all",
       "components": ["infra"]
+    },
+    {
+      "id": "vm3",
+      "label": "VM3 Azure - Partenaires (Windows)",
+      "panelUrl": "http://100.106.0.4:7070",
+      "components": ["cnam", "mockoon"]
     }
   ],
   "urls": {
@@ -43,10 +48,10 @@
     "esbSoins": "http://100.106.0.1:8081/esb-soins",
     "esbGestion": "http://100.106.0.1:8082/esb-gestion",
     "dossiersoins": "http://100.106.0.1:8105",
-    "cnam": "http://100.106.0.1:8101",
-    "assureur": "http://100.106.0.1:8102",
-    "portail": "http://100.106.0.1:8103",
-    "fournisseur": "http://100.106.0.1:8104",
+    "cnam": "http://100.106.0.4:8101",
+    "assureur": "http://100.106.0.4:8102",
+    "portail": "http://100.106.0.4:8103",
+    "fournisseur": "http://100.106.0.4:8104",
     "kong": "http://100.106.0.1:8000",
     "kongManager": "http://100.106.0.1:8002",
     "rabbitmq": "http://100.106.0.3:15672",
