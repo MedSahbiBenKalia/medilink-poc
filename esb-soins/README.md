@@ -1,5 +1,8 @@
 ﻿# ESB Soins (tâche 6) - Mule 4
 
+> Les mentions « PC2 », « PC3 », « jour J » et les adresses `192.168.1.x` decrivent le **plan initial** (5 PC sur un meme Wi-Fi).
+> Le deploiement reel (PC + 4 VM reliees par Tailscale, `100.106.0.x`) est decrit dans [`docs/reseau.md`](../docs/reseau.md) ; les adresses y sont ecrites dans `panel/config/pc-4vm.json`, jamais dans le code.
+
 Application Mule qui relie le domaine Soins aux partenaires (CNAM, assureur), à l'existant
 (DossierSoins) et au workflow (Camunda). Elle tourne sur **PC2, port 8081**.
 Contrat : [`interfaces.md`](../interfaces.md) §4 et §6.

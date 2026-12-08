@@ -79,6 +79,8 @@ Les instances en cours sur le PC ne sont **pas** migrées (base H2 locale) : les
 
 Retour arrière : remettre `camunda` sur `local`, retirer `vm4`, `urls.camunda` sur `100.106.0.1` (config `pc-3vm-kong.json`), refaire 4 et 5.
 
+**Statut** : VM4 créée et validée (processus 1 et 2 joués de bout en bout sur la disposition finale). Le dépôt peut se trouver dans n'importe quel dossier ; après un `git pull` (action « Mettre à jour le code » du panneau), relancer l'agent (action « Redémarrer l'agent »).
+
 ## Les commandes
 
 À lancer sur la VM4 depuis la racine du dépôt : `powershell -ExecutionPolicy Bypass -File deploy\vm4\<script>.ps1`

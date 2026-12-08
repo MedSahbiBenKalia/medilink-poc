@@ -1,7 +1,7 @@
 ﻿# gateway/ - API Gateway Kong (tache 10)
 
-Point d'entree unique de MediLink : tous les postes appellent `http://<PC4>:8000/api/...` avec l'en-tete
-`apikey`. Kong tourne en **mode sans base** (DB-less) : toute la configuration est declarative, rien n'est code.
+Point d'entree unique de MediLink pour les **postes de travail** : ils appellent `http://<Kong>:8000/api/...` avec l'en-tete
+`apikey` (une cle par role). Dans le deploiement reel Kong tourne sur la **VM1** : `http://100.106.0.2:8000` (le panneau du PC joue les postes avec la cle du role de chaque action) ; les echanges entre briques (Camunda, ESB, services) restent directs, comme le prevoit `interfaces.md`. Kong tourne en **mode sans base** (DB-less) : toute la configuration est declarative, rien n'est code.
 
 | Exigence (repartition des taches) | Ou c'est fait |
 |---|---|
@@ -16,7 +16,7 @@ Point d'entree unique de MediLink : tous les postes appellent `http://<PC4>:8000
 | Fichier | Role |
 |---|---|
 | `kong.template.yml` | configuration Kong (services, routes, consommateurs, plugins), avec des `${VAR}` |
-| `.env.example` | valeurs du jour J (IP de `interfaces.md`) - a copier en `.env` |
+| `.env.example` | valeurs du plan initial (IP de `interfaces.md`) - a copier en `.env` ; dans le deploiement reel le panneau ecrit `.env` avec les adresses Tailscale de `pc-4vm.json` |
 | `.env.local.example` | valeurs du plan B (tout sur un PC, `host.docker.internal`) |
 | `render.sh` | au demarrage du conteneur : remplace les `${VAR}` par les valeurs de `.env`, puis lance Kong |
 | `docker-compose.yml` | conteneur `kong:3.9` (proxy 8000, admin 8001, Kong Manager 8002 local) |
@@ -25,9 +25,9 @@ Point d'entree unique de MediLink : tous les postes appellent `http://<PC4>:8000
 | `postman/medilink-tache10-gateway.postman_collection.json` | collection Postman (securite, processus 1, processus 2, admin) |
 | `captures/` | sorties des tests (script et Newman) |
 
-## Demarrer (PC4)
+## Demarrer (VM1, PC4 du plan initial, ou plan B)
 
-Docker Desktop doit etre lance. Dans `gateway/` :
+Deploiement reel : `bash deploy/vm1/start-gateway.sh` sur la VM1 (ou le panneau : composant Gateway). A la main, Docker doit etre lance (Docker Desktop sous Windows). Dans `gateway/` :
 
 ```powershell
 copy .env.example .env          # demo multi-PC  (plan B : copy .env.local.example .env)

@@ -1,5 +1,7 @@
 ﻿# infra/
 
+> Deploiement reel : PostgreSQL, RabbitMQ et Mailpit tournent sur la **VM2** (Ubuntu, Docker, profil `all`, IP Tailscale `100.106.0.3`) ; le profil `all` sert aussi au plan B (un seul PC). Voir [`../docs/reseau.md`](../docs/reseau.md).
+
 Tache 1 : bases de donnees, RabbitMQ, Mailpit, docker-compose, plan reseau.
 Toutes les valeurs (IP, ports, comptes, noms) viennent de [`../interfaces.md`](../interfaces.md).
 

@@ -22,15 +22,15 @@ Commandes 8096) et, en option, l'**agent du panneau** (port 7070) qui permet au 
 | `check-install.sh` | Dit ce qui est installé ou manquant (Node, Git, Tailscale en mode tun, Docker, image Kong, `gateway/.env`, dépôt, `.env` et `node_modules` des services, jeton). Ne modifie rien. |
 | `install-missing.sh` | Installe ce qui manque : curl, git, Node 22, Docker (script officiel), plugin Compose, lance le service Docker s'il ne tourne pas, télécharge l'image Kong, écrit `gateway/.env` depuis la config du panneau. Relançable. |
 | `start-gateway.sh` / `stop-gateway.sh` | Démarre (recrée) ou arrête la gateway Kong. Le démarrage écrit `gateway/.env` (adresses Tailscale des briques), attend que Kong soit sain, puis vérifie qu'une requête sans clé donne 401. |
-| `logs-kong.sh` | Journal de Kong **en direct**, lisible (voir ci-dessous). |
+| `logs-kong.sh` | Journal de Kong **en direct**, lisible (voir ci-dessous). Option `--sans-suivi` : affiche les dernières requêtes puis s'arrête (c'est ce que lance le panneau : actions « Dernières requêtes Kong » et « Requêtes refusées »). |
 | `ports.sh` | Liste tous les ports en écoute avec le programme qui les tient. Les ports MediLink sont marqués d'une `*`. |
 
 ## Gateway Kong sur la VM1
 
 Kong tourne dans Docker à côté des 6 services, mode sans base (`gateway/kong.template.yml`). Toutes les adresses sont des
-adresses Tailscale écrites dans `gateway/.env` par le panneau (config `pc-3vm-kong.json`) : services en `100.106.0.2`, ESB et Camunda
-en `100.106.0.1`. Point d'entrée : `http://100.106.0.2:8000/api/...` avec l'en-tête `apikey` ; administration : port 8001.
-**Bascule depuis le PC** : arrêter la gateway du PC (panneau : Gateway > Arrêter) *avant* de changer de config, puis `git pull` sur le PC et la VM1, `bash deploy/vm1/install-missing.sh`, `bash deploy/vm1/start-gateway.sh`, relancer le panneau du PC avec `config/pc-3vm-kong.json` et « Appliquer la configuration ». Retour arrière : config `pc-3vm.json`, `bash deploy/vm1/stop-gateway.sh`, redémarrer la gateway du PC.
+adresses Tailscale écrites dans `gateway/.env` par le panneau (config `pc-4vm.json`) : services en `100.106.0.2`, ESB en `100.106.0.1`, Camunda
+en `100.106.0.5` (VM4). Point d'entrée : `http://100.106.0.2:8000/api/...` avec l'en-tête `apikey` ; administration : port 8001.
+**Bascule depuis le PC** : arrêter la gateway du PC (panneau : Gateway > Arrêter) *avant* de changer de config, puis `git pull` sur le PC et la VM1, `bash deploy/vm1/install-missing.sh`, `bash deploy/vm1/start-gateway.sh`, relancer le panneau du PC avec `config/pc-4vm.json` et « Appliquer la configuration ». Retour arrière : config `pc-3vm.json`, `bash deploy/vm1/stop-gateway.sh`, redémarrer la gateway du PC.
 Kong Manager n'est pas exposé : `ssh -L 8002:localhost:8002 dev.new`, puis `http://localhost:8002`.
 
 ```bash
@@ -87,7 +87,7 @@ bash deploy/vm1/start-agent.sh
 - Ne fait pas de `git pull` : le faire avant.
 
 **`start-agent.sh`**
-- Lance `panel/server.js --config "$CONFIG" --machine railway` en arrière-plan. `CONFIG` vaut `config/pc-3vm.json` par défaut ; à l'étape 1 : `CONFIG=config/pc-1vm.json bash deploy/vm1/start-agent.sh`.
+- Lance `panel/server.js --config "$CONFIG" --machine railway` en arrière-plan. `CONFIG` vaut `config/pc-4vm.json` par défaut (le même fichier que sur toutes les machines) ; étape intermédiaire : `CONFIG=config/pc-1vm.json bash deploy/vm1/start-agent.sh`.
 - Refuse de démarrer sans jeton (`panel/.token`, ou variable `PANEL_TOKEN`).
 - Log : `/app/logs/panel.log`.
 - Les services démarrés **par le panneau** écrivent dans `panel/logs/<service>.log`.

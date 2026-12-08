@@ -64,13 +64,25 @@ configuration). Le jeton est memorise dans le navigateur du telephone.
 
 ## Plusieurs machines
 
+Deploiement reel (PC + 4 VM) : le fichier **`config/pc-4vm.json`** est deja dans le depot (machines `local`, `railway`, `vm2`,
+`vm3`, `vm4`, adresses Tailscale `100.106.0.1` a `.5`). Les etapes intermediaires (`pc-1vm`, `pc-2vm`, `pc-3vm`, `pc-3vm-kong`) et
+`local.json` (un PC, plan B) sont aussi fournis. Pour un autre plan :
+
 1. Copier `config/multi.example.json` en `config/multi.json`, mettre les IP Tailscale, un jeton commun, la repartition
    des briques (`components`) et, si besoin, les chemins propres a une machine (`paths`).
-2. Copier le depot (avec ce fichier) sur chaque machine et lancer : `.\start-panel.ps1 -Config config/multi.json -Machine <id>`.
+2. Copier le depot (avec ce fichier) sur chaque machine et lancer : `.\start-panel.ps1 -Config config/pc-4vm.json -Machine <id>`
+   (sur les VM Linux : `deploy/vm1/start-agent.sh`, `deploy/vm2/start-agent.sh` ; sur les VM Windows : `deploym3\start-agent.ps1`, `deploym4\start-agent.ps1`).
 3. Ouvrir le panneau de n'importe quelle machine : il sert de hub (etat de toutes les machines, Tout demarrer dans l'ordre,
    journaux et actions relayes vers la bonne machine).
 
-Une machine sans `panelUrl` (ex. services sur Railway) n'a pas d'agent : le hub teste seulement ses ports sur `host`.
+Chaque machine n'affiche que les **actions qui ont un sens pour son role** (docker, config, test des briques, etat, journaux Kong, contenu des
+bases et de RabbitMQ, etat de Camunda, mise a jour du code, redemarrage de l'agent...) : tableau dans [GUIDE.md](GUIDE.md), section 4.
+
+Avec `"viaGateway": true` (dans `pc-4vm.json`), le panneau joue les postes de travail : ses actions metier (demarrer un processus, terminer une
+tache, valider la sortie, lire le stock ou une facture) passent par Kong (`http://100.106.0.2:8000/api/...`) avec la cle du role concerne. La
+supervision de Camunda (listes, historique, annulation) et les declencheurs techniques (consommation de stock, reponse du portail CNAM) restent directs.
+
+Une machine sans `panelUrl` n'a pas d'agent : le hub teste seulement ses ports sur `host`.
 Les adresses des briques elles-memes restent dans leurs fichiers (`services/*/.env`, `esb-*/...config`, `gateway/.env`) ;
 pour l'ESB, `muleArgs` permet de les surcharger (`-M-Dcamunda.host=100.x.x.x ...`).
 
@@ -85,4 +97,4 @@ pour l'ESB, `muleArgs` permet de les surcharger (`-M-Dcamunda.host=100.x.x.x ...
 | `lib/processus.js` | processus 1 et 2 par l'API REST Camunda (instances, formulaires, sortie, CNAM, stock) |
 | `lib/runner.js` | lancement des programmes, ports, PowerShell (et elevation administrateur) |
 | `public/` | l'interface (HTML, CSS, JS sans dependance) |
-| `config/local.json` | 1 PC ; `config/multi.example.json` : modele multi-machines |
+| `config/local.json` | 1 PC (plan B) ; `config/pc-4vm.json` : deploiement reel (PC + 4 VM) ; `config/multi.example.json` : modele multi-machines |

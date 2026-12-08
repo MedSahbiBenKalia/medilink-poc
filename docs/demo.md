@@ -1,6 +1,8 @@
 # Script de la demo multi-PC (tache 10)
 
 Qui fait quoi, sur quel PC, dans quel ordre. Source des adresses, comptes et donnees : [`interfaces.md`](../interfaces.md).
+> **Deploiement reel.** Ce script a ete ecrit pour 5 PC (IP `192.168.1.x`). Dans le deploiement final, les memes roles sont tenus ainsi : Workflow (PC1) = **VM4** `100.106.0.5` ; Soins/Gestion (PC2, PC3) = services sur la **VM1** `.2` + ESB sur le **PC** `.1` ; Gateway, RabbitMQ, Mailpit (PC4) = Kong sur la **VM1**, RabbitMQ/Mailpit sur la **VM2** `.3` ; Partenaires (PC5) = **VM3** `.4`. Le panneau (`panel/`) remplace les etapes manuelles : « Tout demarrer », puis les deux processus. Voir [`reseau.md`](reseau.md).
+
 Toutes les requetes des postes passent par la gateway : `http://192.168.1.14:8000/api/...` + en-tete `apikey`
 (voir [`gateway/README.md`](../gateway/README.md)).
 

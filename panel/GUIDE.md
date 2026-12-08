@@ -268,16 +268,18 @@ Everything is configured in one place:
 
 ### 9.2 Example plan
 
-This guide uses the plan from `docs/multi-machine.md`. The addresses are examples: replace them with your own.
+The deployed plan is in `docs/multi-machine.md` and `docs/reseau.md`; its configuration is the committed file
+`panel\config\pc-4vm.json`, identical on every machine:
 
 | Machine (`id`) | Tailscale IP | Components | Agent |
 |---|---|---|---|
-| `laptop` | 100.64.0.10 | ESB Soins + ESB Gestion, DossierSoins generator, Kong | yes |
-| `vm1` | 100.64.0.11 | Camunda | yes |
-| `vm2` | 100.64.0.12 | PostgreSQL, RabbitMQ, Mailpit | yes |
-| `railway` | 100.64.0.13 | the 6 services | no (ports checked only) |
-| `vm4` | 100.64.0.14 | fake CNAM (SoapUI), Mockoon (insurer, CNAM portal, supplier) | yes |
+| `local` (the PC) | 100.106.0.1 | ESB Soins + ESB Gestion, DossierSoins generator | yes |
+| `railway` (VM1) | 100.106.0.2 | the 6 services, Kong | yes |
+| `vm2` | 100.106.0.3 | PostgreSQL, RabbitMQ, Mailpit | yes |
+| `vm3` | 100.106.0.4 | fake CNAM (SoapUI), Mockoon (insurer, CNAM portal, supplier) | yes |
+| `vm4` | 100.106.0.5 | Camunda | yes |
 
+The rest of this section explains how to build a plan of your own (`multi.json`); the steps are the same.
 Rules:
 
 - the ESB and the DossierSoins generator must stay on the **same** machine (they share a folder);
@@ -293,10 +295,11 @@ On every machine with an agent:
 
    | Machine | Needs |
    |---|---|
-   | laptop | Node.js, Python + FastAPI/Uvicorn, Anypoint Studio + Maven (section 2.3), Docker Desktop (Kong) |
-   | vm1 | Node.js (panel), JDK 17, Camunda Run in `C:\camunda` |
-   | vm2 | Node.js (panel), Docker Desktop |
-   | vm4 | Node.js (panel), SoapUI 5.10.1 |
+   | PC (`local`) | Node.js, Python + FastAPI/Uvicorn, Anypoint Studio + Maven (section 2.3) |
+   | VM1 (`railway`, Linux) | Node.js, Docker (Kong); `bash deploy/vm1/install-missing.sh` |
+   | VM2 (`vm2`, Linux) | Node.js, Docker + Compose; `bash deploy/vm2/install.sh` |
+   | VM3 (`vm3`, Windows) | Node.js, SoapUI 5.10.1, Mockoon CLI; `deploy\vm3\install-missing.ps1` |
+   | VM4 (`vm4`, Windows) | Node.js, JDK 17, Camunda Run in `C:\camunda`; `deploy\vm4\install-missing.ps1` |
 
 3. Copy the repository to the machine (git clone or copy). The services need `npm install` only where they run
    (section 2.2).
@@ -336,7 +339,7 @@ and writes everything else, on the machine where each component runs:
 |---|---|
 | `services\patient-couverture\.env` | `DB_URL` host (the machine running `infra`), `ESB_SOINS_URL`, `PATIENT_SERVICE_URL`, `COUVERTURE_SERVICE_URL`, `ESB_MODE=real` |
 | `services\sejour-pharmacie\.env` | `DB_URL` and `RABBITMQ_URL` host, `ESB_SOINS_URL`, `PATIENT_SERVICE_URL`, `SEJOUR_SERVICE_URL`, `STOCK_SERVICE_URL`, `ESB_MODE=real` |
-| `servicesacturation\.env`, `services\commandes\.env` | `DB_HOST` |
+| `services\facturation\.env`, `services\commandes\.env` | `DB_HOST` |
 | `gateway\.env` | every `*_URL` (a `localhost` address becomes `host.docker.internal`, because Kong runs in Docker) |
 | `panel\generated\portail-mockoon.json` | copy of the CNAM portal mock whose two callbacks point to the ESB Gestion address (the file in `mocks\` is never modified) |
 | ESB (command line of the Mule runtime) | `-M-D...` addresses and ports of Camunda, services, partners, RabbitMQ, Mailpit, the process 2 URLs, the Sage folder |
@@ -358,26 +361,32 @@ applied last and wins.
 
 ### 9.6 Start the agents
 
-On **each** machine with an agent, in its own PowerShell window:
+On the PC, in a PowerShell window:
 
 ```powershell
 cd panel
-.\start-panel.ps1 -Config config/multi.json -Machine laptop     # vm1, vm2, vm4 on the other machines
+.\start-panel.ps1 -Config config/pc-4vm.json -Machine local
 ```
+
+On each VM, run its agent script from the repository root (they default to `config/pc-4vm.json`):
+`bash deploy/vm1/start-agent.sh`, `bash deploy/vm2/start-agent.sh`, `powershell -ExecutionPolicy Bypass -File deploy\vm3\start-agent.ps1`,
+`powershell -ExecutionPolicy Bypass -File deploy\vm4\start-agent.ps1`. After a `git pull`, the panel actions **Mettre a jour le code** and
+**Redemarrer l'agent** (group Maintenance) do the same without logging into the VM. For a custom `multi.json`, pass it with
+`-Config config/multi.json` (or `CONFIG=config/multi.json` on Linux).
 
 Then, once per machine, in its panel (tab Demarrage, administrator actions, accept the UAC prompt on that machine):
 
 1. **Autoriser le panneau (port 7070) depuis Tailscale**: lets the hub reach this agent;
 2. **Ouvrir les ports MediLink de ce PC**: lets the other machines reach this machine's components;
-3. on vm1 only: **Installer le connecteur HTTP de Camunda (une fois)**.
+3. on the Camunda machine only: **Installer le connecteur HTTP de Camunda (une fois)** (done by `install-missing.ps1` on VM4).
 
 ### 9.7 Start everything and check
 
 1. Open the panel of any machine (or from a phone, section 8). The Demarrage tab shows one card per machine:
    "agent OK", "injoignable" (agent not started, firewall, or wrong `panelUrl`) or "sans agent".
-2. Start the components of the machine without an agent where they run (Railway).
+2. Only for a machine declared without an agent: start its components where they run.
 3. Click **Tout demarrer**. The console shows each step prefixed with `[machine/component]`, in this order:
-   vm2 infrastructure, then services/partners/Camunda (+ deployment), then the laptop's ESB and Kong.
+   VM2 infrastructure, then the services (VM1), partners (VM3) and Camunda (VM4, + deployment), then the PC's ESB and Kong (VM1).
 4. Tab **Tests & resultats** > **Verifier**: every URL must answer. A red line gives the machine and port to check.
 5. Run process 1 and process 2 as in sections 5 and 6. Nothing changes in the use of the panel.
 

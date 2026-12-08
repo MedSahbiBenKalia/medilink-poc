@@ -1,5 +1,7 @@
 # VM3 (Azure, Windows Server 2025) — partenaires
 
+> Les etapes de bascule ci-dessous ont ete faites **une machine a la fois** (`pc-1vm` > `pc-2vm` > `pc-3vm` > `pc-3vm-kong` > `pc-4vm`). Dans la disposition finale, **toutes les machines utilisent `panel/config/pc-4vm.json`** (agents compris) ; les actions du panneau (mise a jour du code, redemarrage de l'agent, etat, verification de l'installation) evitent de retourner sur la VM : voir [`panel/GUIDE.md`](../../panel/GUIDE.md).
+
 Cette machine héberge les **faux partenaires** : CNAM SOAP (SoapUI, 8101) et Mockoon (Assureur 8102, Portail CNAM 8103,
 Fournisseur 8104), plus l'**agent du panneau** (7070) qui permet au panneau du PC de les piloter.
 Elle est reliée au PC, à Railway et à la VM2 par Tailscale (`100.106.0.4`) ; aucun de ces ports n'est ouvert sur Internet.

@@ -1,5 +1,7 @@
 # VM2 (Azure, Ubuntu) — données et messagerie
 
+> Les etapes de bascule ci-dessous ont ete faites **une machine a la fois** (`pc-1vm` > `pc-2vm` > `pc-3vm` > `pc-3vm-kong` > `pc-4vm`). Dans la disposition finale, **toutes les machines utilisent `panel/config/pc-4vm.json`** (agents compris) ; les actions du panneau (mise a jour du code, redemarrage de l'agent, etat, verification de l'installation) evitent de retourner sur la VM : voir [`panel/GUIDE.md`](../../panel/GUIDE.md).
+
 Cette machine héberge **PostgreSQL** (5432 : bases `soins`, `pharmacie`, `gestion`), **RabbitMQ** (5672, console 15672)
 et **Mailpit** (SMTP 1025, web 8025), avec le même `infra/docker-compose.yml` que sur le PC (profil `all`).
 Elle est reliée au PC et à Railway par Tailscale ; aucun de ces ports n'est ouvert sur Internet.

@@ -14,11 +14,24 @@ Contrat commun (ports, URL, formats, donnees de test) : [`interfaces.md`](interf
 | [`esb-soins/`](esb-soins/README.md), [`esb-gestion/`](esb-gestion/README.md) | applications Mule (8081, 8082) |
 | [`bpmn/`](bpmn/README.md) | processus Camunda 1 et 2 (8080) |
 | [`mocks/`](mocks/README.md) | CNAM, assureur, portail, fournisseur, generateur DossierSoins |
-| [`gateway/`](gateway/README.md) | Kong (8000) |
+| [`gateway/`](gateway/README.md) | Kong (8000) : point d'entree des postes, une cle d'API par role |
 | [`panel/`](panel/README.md) | panneau de pilotage web : tout demarrer et jouer les processus en un clic (PC, multi-PC, telephone) |
-| [`docs/`](docs/demo.md) | script de demo, [plan reseau](docs/reseau.md), [deploiement multi-machine](docs/multi-machine.md) |
+| [`deploy/`](deploy/vm1/README.md) | scripts et tests par machine du deploiement reparti : [VM1](deploy/vm1/README.md) (services + Kong), [VM2](deploy/vm2/README.md) (donnees), [VM3](deploy/vm3/README.md) (partenaires), [VM4](deploy/vm4/README.md) (Camunda) |
+| [`docs/`](docs/README.md) | [plan reseau reel](docs/reseau.md), [roles par machine](docs/multi-machine.md), script de demo |
 
-## Lancer sur un seul PC
+## Deux facons de l'executer
+
+| Disposition | Quand | Comment |
+|---|---|---|
+| **Repartie** (deploiement reel) | demo et validation | PC (ESB, DossierSoins, panneau) + 4 VM reliees par Tailscale : VM1 services et Kong, VM2 donnees, VM3 partenaires, VM4 Camunda. Configuration `panel/config/pc-4vm.json`, plan et adresses dans [`docs/reseau.md`](docs/reseau.md). |
+| **Plan B** (un seul PC) | secours, developpement | tout sur le PC avec `panel/config/local.json` (ci-dessous) |
+
+Dans les deux cas le plus simple est le **panneau de pilotage** : `cd panel`, puis
+`.\start-panel.ps1 -Config config/local.json` (plan B) ou `.\start-panel.ps1 -Config config/pc-4vm.json -Machine local` (reparti),
+onglet **Demarrage** > **Tout demarrer**, puis les onglets **Processus 1** et **Processus 2** ([`panel/README.md`](panel/README.md)).
+Chaque machine du plan reparti execute un agent du meme panneau ; ses scripts sont dans `deploy/`.
+
+## Lancer sur un seul PC (a la main)
 
 Prerequis : Docker Desktop, Node.js 20+, JDK 17, Python, Anypoint Studio, Camunda Run 7.24, SoapUI, Mockoon.
 Un PostgreSQL ou RabbitMQ installe sur Windows doit etre arrete (voir `infra/README.md`).
