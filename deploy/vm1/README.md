@@ -28,9 +28,9 @@ Commandes 8096) et, en option, l'**agent du panneau** (port 7070) qui permet au 
 ## Gateway Kong sur la VM1
 
 Kong tourne dans Docker à côté des 6 services, mode sans base (`gateway/kong.template.yml`). Toutes les adresses sont des
-adresses Tailscale écrites dans `gateway/.env` par le panneau (config `pc-4vm.json`) : services en `100.106.0.2`, ESB et Camunda
+adresses Tailscale écrites dans `gateway/.env` par le panneau (config `pc-3vm-kong.json`) : services en `100.106.0.2`, ESB et Camunda
 en `100.106.0.1`. Point d'entrée : `http://100.106.0.2:8000/api/...` avec l'en-tête `apikey` ; administration : port 8001.
-**Bascule depuis le PC** : arrêter la gateway du PC (panneau : Gateway > Arrêter) *avant* de changer de config, puis `git pull` sur le PC et la VM1, `bash deploy/vm1/install-missing.sh`, `bash deploy/vm1/start-gateway.sh`, relancer le panneau du PC avec `config/pc-4vm.json` et « Appliquer la configuration ». Retour arrière : config `pc-3vm.json`, `bash deploy/vm1/stop-gateway.sh`, redémarrer la gateway du PC.
+**Bascule depuis le PC** : arrêter la gateway du PC (panneau : Gateway > Arrêter) *avant* de changer de config, puis `git pull` sur le PC et la VM1, `bash deploy/vm1/install-missing.sh`, `bash deploy/vm1/start-gateway.sh`, relancer le panneau du PC avec `config/pc-3vm-kong.json` et « Appliquer la configuration ». Retour arrière : config `pc-3vm.json`, `bash deploy/vm1/stop-gateway.sh`, redémarrer la gateway du PC.
 Kong Manager n'est pas exposé : `ssh -L 8002:localhost:8002 dev.new`, puis `http://localhost:8002`.
 
 ```bash

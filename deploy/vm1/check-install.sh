@@ -49,7 +49,7 @@ else
   etat "Docker (client)" ko "absent" "bash deploy/vm1/install-missing.sh"
 fi
 [ -f "$RACINE/gateway/.env" ] && etat "gateway/.env" ok "present" || etat "gateway/.env" ko "absent" "bash deploy/vm1/install-missing.sh (ou start-gateway.sh) l'ecrit depuis la config du panneau"
-grep -qs '"gateway"' "$RACINE/panel/config/pc-4vm.json" && etat "Config pc-4vm.json" ok "gateway sur la machine railway" || etat "Config pc-4vm.json" ko "absente" "git pull"
+grep -qs "\"gateway\"" "$RACINE/panel/config/pc-3vm-kong.json" && etat "Config pc-3vm-kong.json" ok "gateway sur la machine railway" || etat "Config pc-3vm-kong.json" ko "absente" "git pull"
 
 echo
 echo "--- Depot et services"

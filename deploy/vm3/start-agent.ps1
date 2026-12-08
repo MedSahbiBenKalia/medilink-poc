@@ -12,7 +12,7 @@
 # Log : %USERPROFILE%\logs\panel.log (et panel.err.log). Machine : -Machine vm3 (par defaut).
 param(
     [string]$Machine = 'vm3',
-    [string]$Config = 'config/pc-4vm.json',
+    [string]$Config = 'config/pc-3vm-kong.json',
     [int]$Port = 7070
 )
 
@@ -51,5 +51,5 @@ for ($i = 0; $i -lt 15; $i++) {
 if (Test-Path (Join-Path $logs 'panel.log')) { Get-Content (Join-Path $logs 'panel.log') }
 if (Test-Path (Join-Path $logs 'panel.err.log')) { Get-Content (Join-Path $logs 'panel.err.log') }
 if (-not $ok) { Write-Host "ERREUR : l'agent n'ecoute pas sur le port $Port (voir les logs ci-dessus)." -ForegroundColor Red; exit 1 }
-try { (Invoke-RestMethod "http://localhost:$Port/api/m/$Machine/etat" -TimeoutSec 5 | ConvertTo-Json -Depth 3 -Compress).Substring(0, 300) } catch { Write-Host "Etat : $($_.Exception.Message)" }
+try { $etat = (Invoke-RestMethod "http://localhost:$Port/api/m/$Machine/etat" -TimeoutSec 5 | ConvertTo-Json -Depth 3 -Compress); if ($etat.Length -gt 300) { $etat = $etat.Substring(0, 300) + '...' }; $etat } catch { Write-Host "Etat : $($_.Exception.Message)" }
 Write-Host "Agent demarre (machine $Machine, port $Port)." -ForegroundColor Green

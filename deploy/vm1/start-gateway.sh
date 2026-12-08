@@ -3,7 +3,7 @@
 #
 # Usage (depuis la racine du depot, apres un `git pull` et `bash deploy/vm1/install-missing.sh`) :
 #   bash deploy/vm1/start-gateway.sh
-#   CONFIG=config/pc-4vm.json bash deploy/vm1/start-gateway.sh     # autre config du panneau
+#   CONFIG=config/pc-3vm-kong.json bash deploy/vm1/start-gateway.sh     # autre config du panneau
 #
 # Ecrit gateway/.env a partir de la config du panneau (adresses Tailscale des briques), recree le conteneur
 # medilink-kong, attend qu'il soit en bonne sante, puis fait un controle (une requete sans cle doit donner 401).
@@ -11,7 +11,7 @@
 # Journal des requetes en direct : bash deploy/vm1/logs-kong.sh
 
 RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
-CONFIG="${CONFIG:-config/pc-4vm.json}"
+CONFIG="${CONFIG:-config/pc-3vm-kong.json}"
 
 if ! docker info >/dev/null 2>&1; then
   echo "ERREUR : Docker ne repond pas. Lancer : bash deploy/vm1/install-missing.sh"

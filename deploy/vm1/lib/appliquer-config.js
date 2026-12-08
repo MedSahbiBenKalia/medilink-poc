@@ -2,7 +2,7 @@
 // configuration du panneau, sans demarrer le panneau. Meme code que le bouton "Appliquer la configuration".
 //
 // Usage (depuis la racine du depot) :
-//   node deploy/vm1/lib/appliquer-config.js --config config/pc-4vm.json --machine railway
+//   node deploy/vm1/lib/appliquer-config.js --config config/pc-3vm-kong.json --machine railway
 'use strict';
 const { chargerConfig } = require('../../../panel/lib/config');
 const { appliquerConfig } = require('../../../panel/lib/appliquer');
