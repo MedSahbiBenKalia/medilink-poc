@@ -134,21 +134,31 @@ Notes:
 - **Arreter** on a component started outside the panel (a terminal, the SoapUI or Mockoon window, Studio) stops the
   program holding its port. Docker itself is never touched.
 
-Actions under the components:
+Actions under the components. Each machine only shows the actions that fit its role (the list comes from that machine's agent):
 
-| Group | Action | When |
-|---|---|---|
-| Preparation | Demarrer Docker Desktop | Docker is not running |
-| | Appliquer la configuration | writes the component files from the panel's configuration (automatic at each start) |
-| | Creer les dossiers DossierSoins et Sage | done automatically at start; manual if needed |
-| | Installer le connecteur HTTP de Camunda (une fois) | first installation |
-| | Deployer les processus 1 et 2 + comptes | after changing a BPMN or a form |
-| | Reconstruire et redeployer les ESB (Maven) | after changing a Mule flow |
-| | Ouvrir Anypoint Studio | to edit the ESBs |
-| Administrateur (shield) | Liberer les ports | a Windows PostgreSQL or RabbitMQ blocks 5432 / 5672 |
-| | Autoriser le panneau (port 7070) depuis Tailscale | once, for phone or remote access |
-| | Ouvrir les ports MediLink de ce PC | multi-machine: other machines must reach this PC |
-| Diagnostic | Voir les ports utilises, Conteneurs Docker | to see who holds which port |
+| Group | Action | Where | When |
+|---|---|---|---|
+| Preparation | Demarrer Docker Desktop / le service Docker | machines with Docker (infra, Kong) | Docker is not running (Windows: Docker Desktop; Linux: systemd, `service`, or `dockerd`) |
+| | Appliquer la configuration | machines with services, Kong or Mockoon | writes the `.env` / generated files from the panel's configuration (automatic at each start) |
+| | Creer les dossiers DossierSoins et Sage | PC (ESB, DossierSoins) | done automatically at start; manual if needed |
+| | Installer le connecteur HTTP de Camunda (une fois) | Camunda machine | first installation |
+| | Deployer les processus 1 et 2 + comptes | Camunda machine | after changing a BPMN or a form |
+| | Reconstruire et redeployer les ESB (Maven) | PC | after changing a Mule flow |
+| | Ouvrir Anypoint Studio | PC | to edit the ESBs |
+| | Vider les e-mails de Mailpit | data machine | reset before a demo |
+| Administrateur (shield) | Liberer les ports | machine running the infra on Windows | a Windows PostgreSQL or RabbitMQ blocks 5432 / 5672 |
+| | Autoriser le panneau (port 7070) depuis Tailscale | Windows machines | once, for phone or remote access |
+| | Ouvrir les ports MediLink de cette machine | Windows machines | other machines must reach its ports |
+| Diagnostic | Voir les ports utilises | all | who holds which port |
+| | Tester les briques de cette machine (HTTP) | all | probes every component of the machine from the machine itself |
+| | Etat de la machine / Verifier l'installation | VMs | runs the machine's `status` / `check-install` script |
+| | Dernieres requetes Kong / requetes refusees | Kong machine | readable gateway log (last 40 requests / errors 401, 403, 429, 502) |
+| | Contenu des bases, files RabbitMQ et e-mails | data machine | rows per table, queue depth, Mailpit mails |
+| | Etat de Camunda | Camunda machine | deployed processes, instances, tasks, incidents |
+| | Conteneurs Docker | machines with Docker | `docker ps -a` |
+| Tests / Resultats | Tester la gateway, Voir les fichiers Sage, Voir les dossiers DossierSoins | PC | tab "Tests & resultats" |
+| Maintenance | Mettre a jour le code (git pull) | all | `git pull --ff-only`, then says what to restart |
+| | Redemarrer l'agent | VMs | after a pull that changed `panel/` (relaunches the agent with the same configuration) |
 
 Shield actions need administrator rights: if the panel is not administrator, a Windows UAC window appears **on this
 PC's screen** and must be accepted there.

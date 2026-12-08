@@ -38,8 +38,29 @@ module.exports = function creerProcessus(cfg) {
   const U = cfg.urls;
   const moteur = () => `${U.camunda}/engine-rest`;
 
-  async function cam(methode, chemin, corps) {
-    const r = await httpJson(methode, moteur() + chemin, corps, { delaiMs: 30000 });
+  // Passerelle Kong ("viaGateway": true) : le panneau joue les postes de travail. Chaque ACTION METIER passe par
+  // http://<kong>:8000/api/... avec la cle d'API du role qui la ferait (accueil, soins, facturation, pharmacie ;
+  // "admin" pour la validation DAF, qui n'a pas de role Kong). Hors passerelle, par choix :
+  //  - la supervision de Camunda (liste des instances, historique, relance, annulation) : console d'administration,
+  //    elle interroge le moteur sans passer par un role metier (et sans subir la limite de 5 req/s) ;
+  //  - les declencheurs techniques (consommation et reception de stock, reponse du portail CNAM), qui
+  //    simulent des systemes exterieurs ou l'ESB et n'ont pas de route Kong.
+  const kong = cfg.viaGateway && U.kong ? U.kong.replace(/\/+$/, '') : null;
+  const CLES = { accueil: 'cle-accueil', soins: 'cle-soins', facturation: 'cle-facturation', pharmacie: 'cle-pharmacie', admin: 'cle-admin' };
+  // Role de chaque tache humaine = son groupe candidat dans le BPMN
+  const ROLE_TACHE = {
+    RegulariserDroits: 'accueil', OuvrirSejour: 'accueil', Encaisser: 'accueil',
+    ControlerFacture: 'facturation', CorrigerRejet: 'facturation', T_Payer: 'facturation',
+    T_ValiderCommande: 'pharmacie', T_Receptionner: 'pharmacie', T_TraiterEcart: 'pharmacie',
+    T_ValiderDepense: 'admin',
+  };
+  const ROUTE_SERVICE = { sejour: '/api', stock: '/api', facturation: '/api', esbGestion: '/api/esb-gestion' };
+
+  // role : si fourni et que la passerelle est active, l'appel passe par Kong (/api/workflow) avec la cle de ce role
+  async function cam(methode, chemin, corps, role) {
+    const parKong = kong && role;
+    const url = parKong ? `${kong}/api/workflow${chemin}` : moteur() + chemin;
+    const r = await httpJson(methode, url, corps, { delaiMs: 30000, entetes: parKong ? { apikey: CLES[role] } : undefined });
     if (!r.ok) {
       if (r.status === 404 && methode === 'GET') return null;
       throw new ErreurApi(r.status === 0 ? 503 : 502, `Camunda ${methode} ${chemin.split('?')[0]} : ${messageErreur(r)}`);
@@ -47,9 +68,12 @@ module.exports = function creerProcessus(cfg) {
     return r.data;
   }
 
-  async function service(nom, methode, chemin, corps) {
+  // role : si fourni et que la passerelle est active, l'appel passe par Kong avec la cle de ce role
+  async function service(nom, methode, chemin, corps, role) {
     if (!U[nom]) throw new ErreurApi(500, `URL "${nom}" absente de la configuration`);
-    const r = await httpJson(methode, U[nom] + chemin, corps, { delaiMs: 60000 });
+    const parKong = kong && role && ROUTE_SERVICE[nom];
+    const base = parKong ? kong + ROUTE_SERVICE[nom] : U[nom];
+    const r = await httpJson(methode, base + chemin, corps, { delaiMs: 60000, entetes: parKong ? { apikey: CLES[role] } : undefined });
     return r;
   }
 
@@ -82,7 +106,7 @@ module.exports = function creerProcessus(cfg) {
     const ids = new Set(actives.map((a) => a.id));
     const a = [];
     if (idProc === 'p1') {
-      if (ids.has('AttenteSortie')) a.push({ id: 'sortie', nom: 'Valider la sortie du patient', aide: `PUT ${U.sejour}/sejours/${vars.sejourId}/sortie : Sejour -> ESB Soins -> Camunda` });
+      if (ids.has('AttenteSortie')) a.push({ id: 'sortie', nom: 'Valider la sortie du patient', aide: `PUT ${kong ? kong + '/api' : U.sejour}/sejours/${vars.sejourId}/sortie : Sejour -> ESB Soins -> Camunda` });
       if (ids.has('AttenteReponseCnam') || ids.has('AttenteReponseCorrigee')) {
         a.push({ id: 'cnam-accepte', nom: 'Reponse CNAM : ACCEPTE', aide: 'Le portail Mockoon repond normalement tout seul en ~15 s. Bouton de secours.' });
         a.push({ id: 'cnam-rejete', nom: 'Reponse CNAM : REJETE', aide: 'Simule un rejet (e-mail dans Mailpit, puis tache de correction).' });
@@ -175,7 +199,7 @@ module.exports = function creerProcessus(cfg) {
         esbGestionUrl: { value: U.esbGestion, type: 'String' },
       };
     }
-    const r = await cam('POST', `/process-definition/key/${p.cle}/start`, { variables, businessKey: corps.businessKey || undefined });
+    const r = await cam('POST', `/process-definition/key/${p.cle}/start`, { variables, businessKey: corps.businessKey || undefined }, idProc === 'p1' ? 'accueil' : 'pharmacie');
     return { id: r.id, message: `${p.nom} demarre (instance ${r.id.slice(0, 8)})` };
   }
 
@@ -187,7 +211,7 @@ module.exports = function creerProcessus(cfg) {
     const vars = valeurs(await cam('GET', `/process-instance/${t.processInstanceId}/variables?deserializeValues=false`));
     const suggestion = SUGGESTIONS[t.taskDefinitionKey] ? SUGGESTIONS[t.taskDefinitionKey](vars) : {};
     if (t.taskDefinitionKey === 'OuvrirSejour' && U.sejour) {
-      const lits = await service('sejour', 'GET', '/lits/libres');
+      const lits = await service('sejour', 'GET', '/lits/libres', undefined, 'accueil');
       if (lits.ok && Array.isArray(lits.data) && lits.data.length) {
         const l = lits.data[0];
         suggestion.litId = l.litId || l.id || l.lit_id;
@@ -211,6 +235,7 @@ module.exports = function creerProcessus(cfg) {
   async function terminer(idTache, saisies) {
     const schema = await cam('GET', `/task/${idTache}/deployed-form`);
     if (schema === null) throw new ErreurApi(404, 'Tache introuvable (deja terminee ?)');
+    const tache = await cam('GET', `/task/${idTache}`);
     const variables = {};
     for (const c of schema.components || []) {
       if (!c.key || c.disabled || c.readonly) continue;
@@ -230,7 +255,7 @@ module.exports = function creerProcessus(cfg) {
         variables[c.key] = { value: String(brut), type: 'String' };
       }
     }
-    await cam('POST', `/task/${idTache}/complete`, { variables });
+    await cam('POST', `/task/${idTache}/complete`, { variables }, tache ? ROLE_TACHE[tache.taskDefinitionKey] || 'admin' : 'admin');
     return { message: 'Tache terminee' };
   }
 
@@ -245,7 +270,7 @@ module.exports = function creerProcessus(cfg) {
     const v = await variablesInstance(idInstance);
     if (idAction === 'sortie') {
       if (!v.sejourId) throw new ErreurApi(409, "Pas encore de sejour pour cette instance");
-      const actes = await service('sejour', 'GET', `/sejours/${v.sejourId}/actes`);
+      const actes = await service('sejour', 'GET', `/sejours/${v.sejourId}/actes`, undefined, 'soins');
       if (!corps.forcer && actes.ok && Array.isArray(actes.data) && actes.data.length === 0) {
         throw new ErreurApi(
           409,
@@ -253,7 +278,7 @@ module.exports = function creerProcessus(cfg) {
             'Verifier l\'ESB et le dossier, puis reessayer (ou forcer : la facture sera refusee sans acte).'
         );
       }
-      const r = await service('sejour', 'PUT', `/sejours/${v.sejourId}/sortie`);
+      const r = await service('sejour', 'PUT', `/sejours/${v.sejourId}/sortie`, undefined, 'soins');
       if (!r.ok) throw new ErreurApi(502, `Sortie refusee : ${messageErreur(r)}`);
       const nb = (r.data && r.data.actes ? r.data.actes.length : 0);
       return { message: `Sortie validee pour ${v.sejourId} (${nb} acte(s)) : la facture va etre creee`, data: r.data };
@@ -287,13 +312,13 @@ module.exports = function creerProcessus(cfg) {
 
   // ------------------------------------------------------------ processus 2 : stock
   async function stocks() {
-    const r = await service('stock', 'GET', '/stocks');
+    const r = await service('stock', 'GET', '/stocks', undefined, 'pharmacie');
     if (!r.ok) throw new ErreurApi(502, `Service Stock : ${messageErreur(r)}`);
     return r.data;
   }
 
   async function article(code) {
-    const r = await service('stock', 'GET', `/stocks/${encodeURIComponent(code)}`);
+    const r = await service('stock', 'GET', `/stocks/${encodeURIComponent(code)}`, undefined, 'pharmacie');
     if (!r.ok) throw new ErreurApi(r.status === 404 ? 404 : 502, `Service Stock : ${messageErreur(r)}`);
     return r.data;
   }
@@ -356,7 +381,7 @@ module.exports = function creerProcessus(cfg) {
   }
 
   async function facture(id) {
-    const r = await service('facturation', 'GET', `/factures/${encodeURIComponent(id)}`);
+    const r = await service('facturation', 'GET', `/factures/${encodeURIComponent(id)}`, undefined, 'facturation');
     return { status: r.status, data: r.data };
   }
 

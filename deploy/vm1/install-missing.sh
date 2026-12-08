@@ -5,13 +5,13 @@
 #   bash deploy/vm1/install-missing.sh
 #
 # Ce que le script fait, dans l'ordre : curl et git, Node.js 22, Docker (client), Docker Compose (plugin), demarrage du
-# service Docker s'il ne tourne pas, image Kong, puis gateway/.env a partir de la config du panneau (config/pc-3vm-kong.json).
+# service Docker s'il ne tourne pas, image Kong, puis gateway/.env a partir de la config du panneau (config/pc-4vm.json).
 # Il ne touche ni a Tailscale (voir deploy/docs/railway-troubleshooting.md) ni au jeton du panneau.
-# Variables : CONFIG=config/pc-3vm-kong.json (config du panneau), IMAGE_KONG=kong:3.9
+# Variables : CONFIG=config/pc-4vm.json (config du panneau), IMAGE_KONG=kong:3.9
 # Journal du service Docker lance a la main : /app/logs/dockerd.log
 
 RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
-CONFIG="${CONFIG:-config/pc-3vm-kong.json}"
+CONFIG="${CONFIG:-config/pc-4vm.json}"
 IMAGE_KONG="${IMAGE_KONG:-kong:3.9}"
 LOGS="${LOGS:-/app/logs}"
 mkdir -p "$LOGS"

@@ -8,3 +8,6 @@ tailscale up
 
 
 panel\start-panel.ps1 -Config config/pc-3vm.json -Machine local
+
+
+winget install --id Git.Git -e --source winget

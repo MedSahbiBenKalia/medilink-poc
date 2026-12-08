@@ -9,6 +9,7 @@
 #   bash deploy/vm1/logs-kong.sh --role=accueil       # un seul role
 #   bash deploy/vm1/logs-kong.sh --chemin=/api/stocks # seulement les chemins contenant ce texte
 #   bash deploy/vm1/logs-kong.sh --lignes=100         # historique plus long (--lignes=0 : seulement le direct)
+#   bash deploy/vm1/logs-kong.sh --sans-suivi         # affiche les dernieres requetes puis s'arrete (utilise par le panneau)
 #   bash deploy/vm1/logs-kong.sh --brut               # lignes JSON telles quelles
 #   bash deploy/vm1/logs-kong.sh --erreurs-kong       # ajoute les erreurs internes de Kong (brique injoignable, config...)
 # Les options se combinent. Ctrl+C affiche un bilan (nombre de requetes par classe de code et par role).
@@ -21,10 +22,12 @@ CONTENEUR="${CONTENEUR:-medilink-kong}"
 LIGNES=20
 POUR_FORMAT=()
 ERREURS_KONG=0
+SANS_SUIVI=0
 for a in "$@"; do
   case "$a" in
     --lignes=*) LIGNES="${a#--lignes=}" ;;
     --erreurs-kong) ERREURS_KONG=1 ;;
+    --sans-suivi) SANS_SUIVI=1 ;;
     -h|--help) sed -n 2,17p "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) POUR_FORMAT+=("$a") ;;
   esac
@@ -39,8 +42,9 @@ fi
 trap 'kill 0 2>/dev/null' EXIT
 
 {
-  docker exec "$CONTENEUR" sh -c "touch /tmp/kong-requests.log; tail -n $LIGNES -F /tmp/kong-requests.log 2>/dev/null" &
-  if [ "$ERREURS_KONG" = 1 ]; then
+  if [ "$SANS_SUIVI" = 1 ]; then SUIVI="-n $LIGNES"; else SUIVI="-n $LIGNES -F"; fi
+  docker exec "$CONTENEUR" sh -c "touch /tmp/kong-requests.log; tail $SUIVI /tmp/kong-requests.log 2>/dev/null" &
+  if [ "$ERREURS_KONG" = 1 ] && [ "$SANS_SUIVI" = 0 ]; then
     # erreurs internes de Kong (stderr du conteneur) : affichees en rouge a part, sans JSON
     docker logs -f --tail 0 "$CONTENEUR" 2>&1 >/dev/null | grep --line-buffered -E '\[(error|crit|alert|emerg)\]' | sed -u 's/^/ERREUR KONG  /' &
   fi

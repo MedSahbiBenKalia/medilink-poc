@@ -8,6 +8,7 @@
   ],
   "panelPort": 7070,
   "bind": "0.0.0.0",
+  "viaGateway": true,
   "defaultMachine": "local",
   "muleArgs": "-M-Denv=local",
   "machines": [

@@ -6,7 +6,8 @@ const path = require('path');
 const R = require('./runner');
 const { appliquerConfig, preparerMockoonPortail } = require('./appliquer');
 const { briques } = require('./catalogue');
-const { ErreurApi, creerJob, lireJob, listeJobs, pause } = require('./util');
+const { spawn } = require('child_process');
+const { ErreurApi, httpJson, creerJob, lireJob, listeJobs, pause } = require('./util');
 
 function lireFin(fichier, octets = 48 * 1024) {
   if (!fs.existsSync(fichier)) return [`(fichier absent : ${fichier})`];
@@ -55,7 +56,7 @@ module.exports = function creerMachine(cfg) {
   async function assurerDocker(log) {
     const test = await R.executer('docker info --format "{{.ServerVersion}}"', { delaiMs: 30000 });
     if (test.code === 0) return true;
-    if (!R.WINDOWS) throw new Error('Docker ne repond pas');
+    if (!R.WINDOWS) return demarrerDockerLinux(log);
     log('   Docker ne repond pas : lancement de Docker Desktop...');
     await R.powershell(`Start-Process "$env:ProgramFiles\\Docker\\Docker\\Docker Desktop.exe"`);
     for (let i = 0; i < 60; i++) {
@@ -67,6 +68,30 @@ module.exports = function creerMachine(cfg) {
       }
     }
     throw new Error('Docker Desktop ne repond toujours pas apres 3 minutes');
+  }
+
+  // Linux : service systemd, sinon "service docker start", sinon dockerd lance a la main (conteneur sans systemd, ex. Railway)
+  async function demarrerDockerLinux(log) {
+    const sudo = process.getuid && process.getuid() === 0 ? '' : 'sudo -n ';
+    log('   Docker ne repond pas : demarrage du service Docker...');
+    let r = await R.executer(`${sudo}systemctl start docker`, { delaiMs: 60000 });
+    if (r.code !== 0) r = await R.executer(`${sudo}service docker start`, { delaiMs: 60000 });
+    if (r.code !== 0) {
+      fs.mkdirSync(path.join(cfg.panelDir, 'logs'), { recursive: true });
+      const journal = path.join(cfg.panelDir, 'logs', 'dockerd.log');
+      log(`   pas de service : lancement direct de dockerd (journal : ${journal})`);
+      const sortie = fs.openSync(journal, 'a');
+      spawn(`${sudo}dockerd`, [], { shell: true, detached: true, stdio: ['ignore', sortie, sortie] }).unref();
+    }
+    for (let i = 0; i < 30; i++) {
+      await pause(2000);
+      const t = await R.executer('docker info --format "{{.ServerVersion}}"', { delaiMs: 20000 });
+      if (t.code === 0) {
+        log(`   Docker pret apres ${(i + 1) * 2} s`);
+        return true;
+      }
+    }
+    throw new Error('Docker ne demarre pas sur cette machine (voir panel/logs/dockerd.log)');
   }
 
   // Ports de l'infra occupes par un PostgreSQL/RabbitMQ installe sous Windows ?
@@ -239,6 +264,43 @@ module.exports = function creerMachine(cfg) {
 
   const portsMachine = [...new Set(miennes.flatMap((b) => b.ports))].sort((a, b) => a - b);
   const aBrique = (id) => miennes.some((b) => b.id === id);
+  const aUneBrique = (...ids) => ids.some(aBrique);
+  // Le PC de pilotage est la premiere machine de la configuration ; les autres sont des VM gerees par agent.
+  const poste = cfg.machines[0].id === machine.id;
+  const dossierVm = { railway: 'vm1', vm2: 'vm2', vm3: 'vm3', vm4: 'vm4' }[machine.id];
+  const scriptVm = (nom) => (dossierVm ? path.join(cfg.repo, 'deploy', dossierVm, nom + (R.WINDOWS ? '.ps1' : '.sh')) : null);
+  const aScript = (nom) => !!scriptVm(nom) && fs.existsSync(scriptVm(nom));
+  const lancerScript = async (nom, log, args = '') => {
+    const f = scriptVm(nom);
+    const r = R.WINDOWS ? await R.powershell(`& '${f}' ${args}`, { cwd: cfg.repo, log }) : await R.executer(`bash '${f}' ${args}`, { cwd: cfg.repo, log });
+    return r.code === 0;
+  };
+  const baseLocale = (port, chemin) => `http://127.0.0.1:${port}${chemin}`;
+  const sonde = async (port, chemin, nom, log) => {
+    const debut = Date.now();
+    const r = await httpJson('GET', baseLocale(port, chemin), undefined, { delaiMs: 6000 });
+    const ms = Date.now() - debut;
+    if (r.status > 0) log(`[OK]  ${String(port).padEnd(6)} ${nom.padEnd(44)} HTTP ${r.status} (${ms} ms)`);
+    else log(`[KO]  ${String(port).padEnd(6)} ${nom.padEnd(44)} ne repond pas : ${r.error || 'aucune reponse'}`);
+    return r.status > 0;
+  };
+  // Pages de controle de chaque brique, interrogees depuis la machine elle-meme
+  const SONDES_BRIQUES = {
+    patient: [[8091, '/patients/IPG-0001']],
+    couverture: [[8092, '/couvertures/IPG-0001']],
+    sejour: [[8093, '/lits/libres']],
+    stock: [[8094, '/stocks']],
+    facturation: [[8095, '/health']],
+    commandes: [[8096, '/health']],
+    cnam: [[8101, '/cnam/droits?wsdl']],
+    mockoon: [[8102, '/'], [8103, '/'], [8104, '/']],
+    dossiersoins: [[8105, '/docs']],
+    camunda: [[8080, '/engine-rest/engine']],
+    esb: [[8081, '/esb-soins/droits'], [8082, '/esb-gestion/health']],
+    gateway: [[8001, '/status'], [8000, '/']],
+    infra: [[15672, '/'], [8025, '/api/v1/info']],
+  };
+  const basicRabbit = 'Basic ' + Buffer.from('medilink:medilink').toString('base64');
 
   const ACTIONS = [
     {
@@ -257,7 +319,8 @@ module.exports = function creerMachine(cfg) {
       nom: 'Liberer les ports (arreter PostgreSQL / RabbitMQ Windows)',
       groupe: 'Administrateur',
       admin: true,
-      visible: R.WINDOWS,
+      // utile seulement ou tournent PostgreSQL / RabbitMQ (Docker) : ces ports doivent etre libres
+      visible: R.WINDOWS && aBrique('infra'),
       fn: async (log) => (await R.powershellAdmin(SCRIPTS.libererPorts, { log })).code === 0,
     },
     {
@@ -278,7 +341,7 @@ module.exports = function creerMachine(cfg) {
     },
     {
       id: 'parefeu-briques',
-      nom: `Ouvrir les ports MediLink de ce PC (${portsMachine.join(', ') || 'aucun'})`,
+      nom: `Ouvrir les ports MediLink de cette machine (${portsMachine.join(', ') || 'aucun'})`,
       groupe: 'Administrateur',
       admin: true,
       visible: R.WINDOWS && portsMachine.length > 0,
@@ -295,7 +358,7 @@ module.exports = function creerMachine(cfg) {
     },
     {
       id: 'docker',
-      nom: 'Demarrer Docker Desktop',
+      nom: R.WINDOWS ? 'Demarrer Docker Desktop' : 'Demarrer le service Docker',
       groupe: 'Preparation',
       visible: aBrique('infra') || aBrique('gateway'),
       fn: async (log) => {
@@ -307,6 +370,8 @@ module.exports = function creerMachine(cfg) {
       id: 'appliquer-config',
       nom: 'Appliquer la configuration (ecrit les .env a partir du panneau)',
       groupe: 'Preparation',
+      // seulement les machines dont des briques lisent un .env ou un fichier genere
+      visible: aUneBrique('patient', 'couverture', 'sejour', 'stock', 'facturation', 'commandes', 'gateway', 'mockoon'),
       fn: async (log) => {
         ecrireConfiguration(log, false);
         if (aBrique('mockoon')) log(`Callback du portail CNAM : ${preparerMockoonPortail(cfg).uri}`);
@@ -372,8 +437,8 @@ module.exports = function creerMachine(cfg) {
       id: 'test-gateway',
       nom: 'Tester la gateway (401 / 403 / 200 / 429)',
       groupe: 'Tests',
-      // la gateway peut tourner sur une autre machine (VM1) : l'action est proposee sur tout PC Windows du plan
-      visible: R.WINDOWS && cfg.machines.some((m) => (m.components || []).includes('gateway')),
+      // la gateway peut tourner sur une autre machine (VM1) : le test se lance depuis le PC de pilotage, comme un poste
+      visible: poste && R.WINDOWS && cfg.machines.some((m) => (m.components || []).includes('gateway')),
       fn: async (log) =>
         (await R.powershell(`& '.\\tests\\test-gateway.ps1' -Gateway '${cfg.urls.kong || 'http://localhost:8000'}'`, { cwd: path.join(cfg.repo, 'gateway'), log })).code === 0,
     },
@@ -406,6 +471,153 @@ module.exports = function creerMachine(cfg) {
           log(`${s.padEnd(7)} (${d}) : ${fichiers === null ? 'ABSENT' : fichiers.length === 0 ? 'vide' : fichiers.join(', ')}`);
         }
         log("entree doit se vider en quelques secondes : l'ESB Soins deplace chaque CSV dans traite (ou erreur).");
+      },
+    },
+    {
+      id: 'sondes',
+      nom: 'Tester les briques de cette machine (HTTP)',
+      groupe: 'Diagnostic',
+      visible: miennes.some((b) => SONDES_BRIQUES[b.id]),
+      fn: async (log) => {
+        let ok = true;
+        for (const b of miennes) {
+          for (const [port, chemin] of SONDES_BRIQUES[b.id] || []) if (!(await sonde(port, chemin, b.nom, log))) ok = false;
+          if (b.id === 'infra') {
+            for (const [port, nom] of [[5432, 'PostgreSQL'], [5672, 'RabbitMQ (AMQP)'], [1025, 'Mailpit (SMTP)']]) {
+              const o = await R.portLocalOuvert(port);
+              log(`[${o ? 'OK' : 'KO'}]  ${String(port).padEnd(6)} ${nom.padEnd(44)} ${o ? 'port ouvert' : 'ferme'}`);
+              if (!o) ok = false;
+            }
+          }
+        }
+        log(ok ? 'Toutes les briques de cette machine repondent.' : 'Au moins une brique ne repond pas (eteinte ? la demarrer depuis le panneau).');
+        return ok;
+      },
+    },
+    {
+      id: 'statut',
+      nom: 'Etat de la machine (ports, agent, Tailscale)',
+      groupe: 'Diagnostic',
+      visible: aScript('status'),
+      fn: async (log) => lancerScript('status', log),
+    },
+    {
+      id: 'verifier-install',
+      nom: "Verifier l'installation (ce qui manque)",
+      groupe: 'Diagnostic',
+      visible: aScript('check-install'),
+      fn: async (log) => lancerScript('check-install', log),
+    },
+    {
+      id: 'logs-kong',
+      nom: 'Dernieres requetes Kong (lisible)',
+      groupe: 'Diagnostic',
+      visible: aBrique('gateway') && !R.WINDOWS && aScript('logs-kong'),
+      fn: async (log) => lancerScript('logs-kong', log, '--sans-suivi --lignes=40'),
+    },
+    {
+      id: 'logs-kong-erreurs',
+      nom: 'Requetes refusees ou en erreur par Kong (401, 403, 429, 502)',
+      groupe: 'Diagnostic',
+      visible: aBrique('gateway') && !R.WINDOWS && aScript('logs-kong'),
+      fn: async (log) => lancerScript('logs-kong', log, '--sans-suivi --lignes=200 --erreurs'),
+    },
+    {
+      id: 'etat-donnees',
+      nom: 'Contenu des bases, files RabbitMQ et e-mails',
+      groupe: 'Diagnostic',
+      visible: aBrique('infra') && !R.WINDOWS,
+      fn: async (log) => {
+        const profil = machine.infraProfile || 'all';
+        log('--- Bases PostgreSQL (lignes par table)');
+        for (const base of ['soins', 'pharmacie', 'gestion']) {
+          const sql = `select table_name || ' = ' || (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.' || quote_ident(table_name), false, true, '')))[1]::text from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name`;
+          const r = await R.executer(`docker compose --profile ${profil} exec -T postgres psql -U medilink -d ${base} -Atc "${sql}"`, { cwd: path.join(cfg.repo, 'infra'), delaiMs: 30000 });
+          log(`${base} : ${r.code === 0 ? r.lignes.join(', ') || '(aucune table)' : 'ne repond pas'}`);
+        }
+        log('--- Files RabbitMQ');
+        const q = await httpJson('GET', baseLocale(15672, '/api/queues'), undefined, { entetes: { Authorization: basicRabbit }, delaiMs: 8000 });
+        if (!q.ok || !Array.isArray(q.data)) log(`RabbitMQ ne repond pas (${q.error || 'HTTP ' + q.status})`);
+        else if (q.data.length === 0) log('aucune file');
+        else for (const f of q.data) log(`${f.name} : ${f.messages} message(s) en attente, ${f.consumers} consommateur(s)`);
+        log('--- Mailpit');
+        const m = await httpJson('GET', baseLocale(8025, '/api/v1/messages?limit=5'), undefined, { delaiMs: 8000 });
+        if (!m.ok || !m.data) log(`Mailpit ne repond pas (${m.error || 'HTTP ' + m.status})`);
+        else {
+          log(`${m.data.total} e-mail(s), ${m.data.unread} non lu(s)`);
+          for (const x of m.data.messages || []) log(`   ${x.Created}  ${x.Subject}`);
+        }
+      },
+    },
+    {
+      id: 'vider-mailpit',
+      nom: 'Vider les e-mails de Mailpit (remise a zero avant une demo)',
+      groupe: 'Preparation',
+      visible: aBrique('infra'),
+      fn: async (log) => {
+        const r = await httpJson('DELETE', baseLocale(8025, '/api/v1/messages'), undefined, { delaiMs: 8000 });
+        if (!r.ok) throw new Error(`Mailpit : ${r.error || 'HTTP ' + r.status}`);
+        log('Boite Mailpit videe.');
+      },
+    },
+    {
+      id: 'etat-camunda',
+      nom: 'Etat de Camunda (processus deployes, instances, taches, incidents)',
+      groupe: 'Diagnostic',
+      visible: aBrique('camunda'),
+      fn: async (log) => {
+        const get = (chemin) => httpJson('GET', baseLocale(8080, `/engine-rest${chemin}`), undefined, { delaiMs: 8000 });
+        const v = await get('/version');
+        if (!v.ok) throw new Error(`Camunda ne repond pas (${v.error || 'HTTP ' + v.status})`);
+        log(`Camunda ${v.data.version}`);
+        const defs = await get('/process-definition?latestVersion=true');
+        for (const d of (defs.data || [])) {
+          const n = await get(`/process-instance/count?processDefinitionKey=${d.key}`);
+          log(`processus ${d.key} v${d.version} : ${n.data ? n.data.count : '?'} instance(s) en cours`);
+        }
+        if (!defs.data || defs.data.length === 0) log('aucun processus deploye : lancer "Deployer les processus 1 et 2 + comptes"');
+        for (const [nom, chemin] of [['taches ouvertes', '/task/count'], ['incidents', '/incident/count'], ['comptes', '/user/count'], ['groupes', '/group/count']]) {
+          const r = await get(chemin);
+          log(`${nom} : ${r.data ? r.data.count : '?'}`);
+        }
+      },
+    },
+    {
+      id: 'mise-a-jour',
+      nom: 'Mettre a jour le code (git pull)',
+      groupe: 'Maintenance',
+      fn: async (log) => {
+        const git = async (args) => R.executer(`git ${args}`, { cwd: cfg.repo, delaiMs: 120000 });
+        const branche = (await git('rev-parse --abbrev-ref HEAD')).lignes.join('').trim();
+        const avant = (await git('rev-parse HEAD')).lignes.join('').trim();
+        log(`branche ${branche}, version actuelle ${avant.slice(0, 7)}`);
+        await git('checkout -- panel/generated'); // copie Mockoon regeneree a chaque demarrage : ne doit pas bloquer le pull
+        const p = await R.executer(`git pull --ff-only origin ${branche}`, { cwd: cfg.repo, log, delaiMs: 180000 });
+        if (p.code !== 0) throw new Error('git pull a echoue (fichiers modifies localement ? branche divergente ?)');
+        const apres = (await git('rev-parse HEAD')).lignes.join('').trim();
+        if (apres === avant) return log('Deja a jour.');
+        const changes = (await git(`diff --name-only ${avant} ${apres}`)).lignes;
+        log(`${changes.length} fichier(s) modifie(s) :`);
+        for (const f of changes.slice(0, 40)) log(`   ${f}`);
+        if (changes.some((f) => f.startsWith('panel/'))) log("Le code du panneau a change : lancer \"Redemarrer l'agent\" pour qu'il en tienne compte.");
+        if (changes.some((f) => f.startsWith('services/'))) log('Le code des services a change : les redemarrer.');
+        if (changes.some((f) => f.startsWith('gateway/'))) log('La configuration de Kong a change : redemarrer la gateway.');
+        if (changes.some((f) => f.startsWith('bpmn/'))) log('Les processus BPMN ont change : "Deployer les processus 1 et 2".');
+      },
+    },
+    {
+      id: 'redemarrer-agent',
+      nom: "Redemarrer l'agent (apres une mise a jour du code)",
+      groupe: 'Maintenance',
+      visible: !poste && aScript('start-agent'),
+      fn: async (log) => {
+        const config = path.relative(cfg.panelDir, cfg.fichier).replace(/\\/g, '/');
+        const script = scriptVm('start-agent');
+        log(`Relance de l'agent avec la configuration ${config} (il sera indisponible quelques secondes).`);
+        // processus detache : il survit a l'arret de cet agent, que le script de demarrage remplace
+        if (R.WINDOWS) spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `Start-Sleep 2; & '${script}' -Config '${config}'`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+        else spawn('sh', ['-c', `sleep 2; CONFIG='${config}' bash '${script}'`], { detached: true, stdio: 'ignore' }).unref();
+        log("Actualiser le panneau dans quelques secondes : l'agent doit revenir en ligne.");
       },
     },
     {

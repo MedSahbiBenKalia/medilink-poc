@@ -57,6 +57,7 @@ function chargerConfig(argv) {
     token: lireToken(brut),
     port: Number(argument(argv, 'port') || self.panelPort || brut.panelPort || 7070),
     bind: brut.bind || '0.0.0.0',
+    viaGateway: brut.viaGateway === true,
     muleArgs: self.muleArgs || brut.muleArgs || '-M-Denv=local',
   };
 }

@@ -335,7 +335,7 @@ async function afficherDemarrage() {
         el(
           'div',
           { class: 'actions-machine' },
-          ['Preparation', 'Administrateur', 'Diagnostic'].filter((g) => parGroupe[g]).map((g) => el('div', {}, el('div', { class: 'groupe-titre' }, g), el('div', { class: 'boutons' }, parGroupe[g].map((a) => boutonAction(mach.id, a)))))
+          ['Preparation', 'Administrateur', 'Diagnostic', 'Maintenance'].filter((g) => parGroupe[g]).map((g) => el('div', {}, el('div', { class: 'groupe-titre' }, g), el('div', { class: 'boutons' }, parGroupe[g].map((a) => boutonAction(mach.id, a)))))
         )
       );
     }
