@@ -6,13 +6,13 @@
 #   bash deploy/vm2/start-agent.sh
 #
 # Prerequis :
-#   - la machine "vm2" existe dans la config (pc-2vm.json ou pc-3vm.json, avec le composant "infra")
-#   - config : par defaut config/pc-3vm.json ; sinon  CONFIG=config/pc-2vm.json bash deploy/vm2/start-agent.sh
+#   - la machine "vm2" existe dans la config (pc-2vm.json, pc-3vm.json ou pc-4vm.json, avec le composant "infra")
+#   - config : par defaut config/pc-4vm.json ; sinon  CONFIG=config/pc-2vm.json bash deploy/vm2/start-agent.sh
 #   - panel/.token contient le MEME jeton que sur le PC :  echo "<jeton>" > panel/.token
 #
 # Log de l'agent : ~/logs/panel.log
 
-CONFIG="${CONFIG:-config/pc-3vm.json}"   # le MEME fichier que sur le PC
+CONFIG="${CONFIG:-config/pc-4vm.json}"   # le MEME fichier que sur le PC
 RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
 LOGS="${LOGS:-$HOME/logs}"
 mkdir -p "$LOGS"
@@ -24,7 +24,7 @@ if [ ! -s "$RACINE/panel/.token" ] && [ -z "$PANEL_TOKEN" ]; then
 fi
 
 if ! grep -q '"id": "vm2"' "$RACINE/panel/$CONFIG"; then
-  echo "ERREUR : pas de machine \"vm2\" dans panel/$CONFIG (config pc-2vm.json ou pc-3vm.json ; git pull ?)."
+  echo "ERREUR : pas de machine \"vm2\" dans panel/$CONFIG (config pc-2vm.json a pc-4vm.json ; git pull ?)."
   exit 1
 fi
 

@@ -1,0 +1,67 @@
+{
+  "_aide": [
+    "Etape 4 = etape 3 (PC + VM1 services + VM2 donnees + VM3 partenaires) + gateway Kong (Docker) sur la VM1, a cote des 6 services. Kong Manager n'est pas expose : ssh -L 8002:localhost:8002 dev.new puis http://localhost:8002.",
+    "Le MEME fichier est utilise sur toutes les machines. PC : panel/start-panel.ps1 -Config config/pc-4vm.json -Machine local",
+    "Agents : VM1 bash deploy/vm1/start-agent.sh | VM2 bash deploy/vm2/start-agent.sh | VM3 powershell deploy/vm3/start-agent.ps1 (chacun accepte CONFIG=config/pc-4vm.json, -Config pour VM3).",
+    "Jeton : pas dans ce fichier. Mettre le MEME jeton dans panel/.token sur chaque machine (voir deploy/docs/railway-troubleshooting.md).",
+    "Adresses Tailscale : PC = 100.106.0.1, VM1 Railway = 100.106.0.2, VM2 = 100.106.0.3, VM3 = 100.106.0.4. Les URL de 'urls' sont ecrites dans les .env des services (VM1) et dans Kong / les ESB (PC) : toujours des adresses Tailscale, jamais localhost."
+  ],
+  "panelPort": 7070,
+  "bind": "0.0.0.0",
+  "defaultMachine": "local",
+  "muleArgs": "-M-Denv=local",
+  "machines": [
+    {
+      "id": "local",
+      "label": "PC - Integration",
+      "panelUrl": "http://100.106.0.1:7070",
+      "components": ["dossiersoins", "camunda", "esb"]
+    },
+    {
+      "id": "railway",
+      "label": "VM1 Railway - Services metier et gateway Kong (Linux)",
+      "panelUrl": "http://100.106.0.2:7070",
+      "components": ["patient", "couverture", "sejour", "stock", "facturation", "commandes", "gateway"]
+    },
+    {
+      "id": "vm2",
+      "label": "VM2 Azure - Donnees et messagerie (Linux)",
+      "panelUrl": "http://100.106.0.3:7070",
+      "infraProfile": "all",
+      "components": ["infra"]
+    },
+    {
+      "id": "vm3",
+      "label": "VM3 Azure - Partenaires (Windows)",
+      "panelUrl": "http://100.106.0.4:7070",
+      "components": ["cnam", "mockoon"]
+    }
+  ],
+  "urls": {
+    "camunda": "http://100.106.0.1:8080",
+    "patient": "http://100.106.0.2:8091",
+    "couverture": "http://100.106.0.2:8092",
+    "sejour": "http://100.106.0.2:8093",
+    "stock": "http://100.106.0.2:8094",
+    "facturation": "http://100.106.0.2:8095",
+    "commandes": "http://100.106.0.2:8096",
+    "esbSoins": "http://100.106.0.1:8081/esb-soins",
+    "esbGestion": "http://100.106.0.1:8082/esb-gestion",
+    "dossiersoins": "http://100.106.0.1:8105",
+    "cnam": "http://100.106.0.4:8101",
+    "assureur": "http://100.106.0.4:8102",
+    "portail": "http://100.106.0.4:8103",
+    "fournisseur": "http://100.106.0.4:8104",
+    "kong": "http://100.106.0.2:8000",
+    "rabbitmq": "http://100.106.0.3:15672",
+    "mailpit": "http://100.106.0.3:8025"
+  },
+  "paths": {
+    "camundaRun": "C:/camunda",
+    "soapuiBin": "C:/Program Files/SmartBear/SoapUI-5.10.1/bin",
+    "muleHome": "C:/AnypointStudio/plugins/org.mule.tooling.server.4.13.ee_7.25.0.202611031411/mule",
+    "anypointStudio": "C:/AnypointStudio/AnypointStudio.exe",
+    "sageDir": "C:/medilink/sage/import",
+    "dossiersoinsRoot": "~/medilink/dossiersoins"
+  }
+}

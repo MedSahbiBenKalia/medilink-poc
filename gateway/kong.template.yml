@@ -45,6 +45,13 @@ plugins:
       generator: uuid
       echo_downstream: true
 
+  # Journal JSON de chaque requete (une ligne par requete, refus 401/403/429 compris) : role, route, service,
+  # adresse transmise a la brique, code de reponse, latences. A lire avec deploy/vm1/logs-kong.sh
+  - name: file-log
+    config:
+      path: /tmp/kong-requests.log
+      reopen: true
+
 # ---------------------------------------------------------------------
 # Consommateurs : un par role (interfaces.md section 8)
 # ---------------------------------------------------------------------

@@ -372,7 +372,8 @@ module.exports = function creerMachine(cfg) {
       id: 'test-gateway',
       nom: 'Tester la gateway (401 / 403 / 200 / 429)',
       groupe: 'Tests',
-      visible: aBrique('gateway'),
+      // la gateway peut tourner sur une autre machine (VM1) : l'action est proposee sur tout PC Windows du plan
+      visible: R.WINDOWS && cfg.machines.some((m) => (m.components || []).includes('gateway')),
       fn: async (log) =>
         (await R.powershell(`& '.\\tests\\test-gateway.ps1' -Gateway '${cfg.urls.kong || 'http://localhost:8000'}'`, { cwd: path.join(cfg.repo, 'gateway'), log })).code === 0,
     },

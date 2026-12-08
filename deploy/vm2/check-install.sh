@@ -40,7 +40,7 @@ echo
 echo "--- Depot et donnees"
 [ -d "$RACINE/.git" ] && etat "Depot MediLink" ok "branche $(git -C "$RACINE" rev-parse --abbrev-ref HEAD)" || etat "Depot MediLink" ko "pas un depot git"
 [ -f "$RACINE/infra/.env" ] && etat "infra/.env" ok "present" || etat "infra/.env" ko "absent" "bash deploy/vm2/start-data.sh (le cree)"
-grep -qs '"id": "vm2"' "$RACINE"/panel/config/pc-2vm.json "$RACINE"/panel/config/pc-3vm.json && etat "Config machine vm2" ok "panel/config/pc-2vm.json, pc-3vm.json" || etat "Config machine vm2" ko "absente" "git pull"
+grep -qs '"id": "vm2"' "$RACINE"/panel/config/pc-2vm.json "$RACINE"/panel/config/pc-3vm.json "$RACINE"/panel/config/pc-4vm.json && etat "Config machine vm2" ok "panel/config/pc-2vm.json a pc-4vm.json" || etat "Config machine vm2" ko "absente" "git pull"
 [ -s "$RACINE/panel/.token" ] && etat "Jeton du panneau" ok "panel/.token" || etat "Jeton du panneau" ko "panel/.token absent" "echo \"<jeton>\" > panel/.token"
 if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
   n="$(cd "$RACINE/infra" && docker compose --profile all ps -q 2>/dev/null | wc -l)"

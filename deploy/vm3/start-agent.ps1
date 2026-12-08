@@ -12,7 +12,7 @@
 # Log : %USERPROFILE%\logs\panel.log (et panel.err.log). Machine : -Machine vm3 (par defaut).
 param(
     [string]$Machine = 'vm3',
-    [string]$Config = 'config/pc-3vm.json',
+    [string]$Config = 'config/pc-4vm.json',
     [int]$Port = 7070
 )
 

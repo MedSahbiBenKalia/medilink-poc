@@ -7,7 +7,7 @@ cd /app/medilink-poc
 bash deploy/vm1/<script>.sh
 ```
 
-Cette machine héberge les 6 services Node (Patient 8091, Couverture 8092, Séjour 8093, Stock 8094, Facturation 8095,
+Cette machine héberge la **gateway Kong** (Docker, ports 8000 proxy et 8001 administration) et les 6 services Node (Patient 8091, Couverture 8092, Séjour 8093, Stock 8094, Facturation 8095,
 Commandes 8096) et, en option, l'**agent du panneau** (port 7070) qui permet au panneau du PC de les piloter.
 
 ## Les commandes
@@ -19,8 +19,44 @@ Commandes 8096) et, en option, l'**agent du panneau** (port 7070) qui permet au 
 | `start-agent.sh` | Démarre l'agent du panneau (port 7070). Relançable : il remplace l'agent déjà lancé. |
 | `stop-agent.sh` | Arrête l'agent du panneau. Les services continuent de tourner. |
 | `status.sh` | Liste les services (patient, couverture, séjour, stock, facturation, commandes) : en marche ou arrêté, pid, réponse de `/health`. Indique aussi l'agent et Tailscale. |
-| `check-install.sh` | Dit ce qui est installé ou manquant (Node, Git, Tailscale en mode tun, dépôt, `.env` et `node_modules` des services, jeton). Ne modifie rien. |
+| `check-install.sh` | Dit ce qui est installé ou manquant (Node, Git, Tailscale en mode tun, Docker, image Kong, `gateway/.env`, dépôt, `.env` et `node_modules` des services, jeton). Ne modifie rien. |
+| `install-missing.sh` | Installe ce qui manque : curl, git, Node 22, Docker (script officiel), plugin Compose, lance le service Docker s'il ne tourne pas, télécharge l'image Kong, écrit `gateway/.env` depuis la config du panneau. Relançable. |
+| `start-gateway.sh` / `stop-gateway.sh` | Démarre (recrée) ou arrête la gateway Kong. Le démarrage écrit `gateway/.env` (adresses Tailscale des briques), attend que Kong soit sain, puis vérifie qu'une requête sans clé donne 401. |
+| `logs-kong.sh` | Journal de Kong **en direct**, lisible (voir ci-dessous). |
 | `ports.sh` | Liste tous les ports en écoute avec le programme qui les tient. Les ports MediLink sont marqués d'une `*`. |
+
+## Gateway Kong sur la VM1
+
+Kong tourne dans Docker à côté des 6 services, mode sans base (`gateway/kong.template.yml`). Toutes les adresses sont des
+adresses Tailscale écrites dans `gateway/.env` par le panneau (config `pc-4vm.json`) : services en `100.106.0.2`, ESB et Camunda
+en `100.106.0.1`. Point d'entrée : `http://100.106.0.2:8000/api/...` avec l'en-tête `apikey` ; administration : port 8001.
+**Bascule depuis le PC** : arrêter la gateway du PC (panneau : Gateway > Arrêter) *avant* de changer de config, puis `git pull` sur le PC et la VM1, `bash deploy/vm1/install-missing.sh`, `bash deploy/vm1/start-gateway.sh`, relancer le panneau du PC avec `config/pc-4vm.json` et « Appliquer la configuration ». Retour arrière : config `pc-3vm.json`, `bash deploy/vm1/stop-gateway.sh`, redémarrer la gateway du PC.
+Kong Manager n'est pas exposé : `ssh -L 8002:localhost:8002 dev.new`, puis `http://localhost:8002`.
+
+```bash
+bash deploy/vm1/install-missing.sh     # une fois : Docker, Compose, image Kong, gateway/.env
+bash deploy/vm1/start-gateway.sh       # démarre Kong et vérifie (401 sans clé)
+bash deploy/vm1/logs-kong.sh           # requêtes en direct
+```
+
+**`logs-kong.sh`** : une ligne par requête (heure, méthode, chemin appelé, rôle, code, durée) puis l'adresse exacte où Kong
+l'a transmise, ou la raison du refus :
+
+```
+HEURE         METHODE CHEMIN APPELE                      ROLE        CODE DUREE    TRANSMIS A LA BRIQUE (ou raison du refus)
+19:09:12.846  GET     /api/patients/IPG-0001?x=1         accueil     200  405 ms   -> service-patient http://100.106.0.2:8091/patients/IPG-0001?x=1
+19:09:12.477  GET     /api/patients/IPG-0001             facturation 403  0 ms     x refuse par Kong : ce role n'a pas le droit sur cette route
+19:09:12.117  GET     /api/patients/IPG-0001             -           401  0 ms     x refuse par Kong : cle d'API absente ou inconnue
+```
+
+Options (combinables) : `--detail` (un bloc par requête : client, route, adresse transmise, taille, latences, X-Correlation-ID, débit
+restant), `--erreurs` (codes >= 400), `--role=accueil`, `--chemin=/api/stocks`, `--lignes=100` (historique), `--brut` (JSON),
+`--erreurs-kong` (ajoute les erreurs internes de Kong, par exemple brique injoignable). Ctrl+C affiche un bilan par classe de code
+et par rôle. La source est le plugin `file-log` de Kong (`/tmp/kong-requests.log` dans le conteneur, vidé à chaque recréation) ;
+la clé d'API n'est jamais affichée.
+
+**Tests depuis le PC** : `.\deploy\tests\vm1\test-gateway.ps1` (configuration chargée, 401, 403 par rôle, passage vers les vraies briques, réponse identique
+à un appel direct, 429 sur une rafale ; `-SansRafale` pour éviter la rafale).
 
 ## Premier démarrage
 

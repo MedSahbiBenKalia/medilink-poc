@@ -10,10 +10,10 @@
 #   - tailscaled en mode tun (voir deploy/docs/railway-troubleshooting.md)
 #   - les .env des services existent (premier lancement : bash deploy/vm1/start-services.sh, qui installe aussi les dependances)
 #
-# Le panneau ecrit lui-meme les cles des .env (adresses du PC, ESB, RabbitMQ) a partir de la config choisie (par defaut config/pc-3vm.json ; etape 1 : CONFIG=config/pc-1vm.json)
+# Le panneau ecrit lui-meme les cles des .env (adresses du PC, ESB, RabbitMQ) a partir de la config choisie (par defaut config/pc-4vm.json ; etape 1 : CONFIG=config/pc-1vm.json)
 # a chaque demarrage d'un service. Logs du panneau : /app/logs/panel.log ; logs des services : panel/logs/<service>.log
 
-CONFIG="${CONFIG:-config/pc-3vm.json}"   # le MEME fichier que sur le PC (pc-1vm, pc-2vm ou pc-3vm)
+CONFIG="${CONFIG:-config/pc-4vm.json}"   # le MEME fichier que sur le PC (pc-1vm a pc-4vm)
 RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
 LOGS="${LOGS:-/app/logs}"
 mkdir -p "$LOGS"

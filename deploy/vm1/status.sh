@@ -1,6 +1,6 @@
 #!/bin/bash
 # VM1 (Railway, Linux) : liste les services en marche (patient, couverture, sejour, stock, facturation, commandes),
-# l'agent du panneau et l'etat de Tailscale.
+# la gateway Kong (conteneur, ports, routes), l'agent du panneau et l'etat de Tailscale.
 #
 # Usage : bash deploy/vm1/status.sh
 
@@ -22,6 +22,20 @@ for s in $SERVICES; do
     printf "%-13s %-6s %-8s %-10s %s\n" "$nom" "$port" "-" "ARRETE" "-"
   fi
 done
+
+echo
+# --- Gateway Kong (Docker)
+etat_kong="$(docker inspect -f '{{.State.Status}} / sante {{.State.Health.Status}}' medilink-kong 2>/dev/null)"
+if [ -n "$etat_kong" ]; then
+  echo "Gateway Kong     : $etat_kong (proxy 8000, admin 8001)"
+  if [ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' localhost:8001/status)" = "200" ]; then
+    echo "                   $(curl -s -m 5 localhost:8001/services | grep -o '"name"' | wc -l) services, $(curl -s -m 5 localhost:8001/routes | grep -o '"name"' | wc -l) routes, $(curl -s -m 5 localhost:8001/consumers | grep -o '"username"' | wc -l) consommateurs ; journal : bash deploy/vm1/logs-kong.sh"
+  else
+    echo "                   l'API d'administration ne repond pas"
+  fi
+else
+  echo "Gateway Kong     : ARRETEE (bash deploy/vm1/start-gateway.sh)"
+fi
 
 echo
 pid="$(pid_du_port 7070)"
