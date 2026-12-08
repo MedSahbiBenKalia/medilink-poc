@@ -513,14 +513,14 @@ module.exports = function creerMachine(cfg) {
       nom: 'Dernieres requetes Kong (lisible)',
       groupe: 'Diagnostic',
       visible: aBrique('gateway') && !R.WINDOWS && aScript('logs-kong'),
-      fn: async (log) => lancerScript('logs-kong', log, '--sans-suivi --lignes=40'),
+      fn: async (log) => (await lancerScript('logs-kong', log, '--sans-suivi --lignes=40'), true), // le code de sortie du formateur ne signifie rien ici
     },
     {
       id: 'logs-kong-erreurs',
       nom: 'Requetes refusees ou en erreur par Kong (401, 403, 429, 502)',
       groupe: 'Diagnostic',
       visible: aBrique('gateway') && !R.WINDOWS && aScript('logs-kong'),
-      fn: async (log) => lancerScript('logs-kong', log, '--sans-suivi --lignes=200 --erreurs'),
+      fn: async (log) => (await lancerScript('logs-kong', log, '--sans-suivi --lignes=200 --erreurs'), true),
     },
     {
       id: 'etat-donnees',
@@ -614,9 +614,20 @@ module.exports = function creerMachine(cfg) {
         const config = path.relative(cfg.panelDir, cfg.fichier).replace(/\\/g, '/');
         const script = scriptVm('start-agent');
         log(`Relance de l'agent avec la configuration ${config} (il sera indisponible quelques secondes).`);
-        // processus detache : il survit a l'arret de cet agent, que le script de demarrage remplace
-        if (R.WINDOWS) spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `Start-Sleep 2; & '${script}' -Config '${config}'`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-        else spawn('sh', ['-c', `sleep 2; CONFIG='${config}' bash '${script}'`], { detached: true, stdio: 'ignore' }).unref();
+        // processus independant de cet agent : il survit a son arret (le script de demarrage le remplace)
+        if (R.WINDOWS) {
+          // cree par WMI : sans lien de parente avec l'agent (un enfant direct disparait avec lui)
+          const lancement = `powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Start-Sleep 2; & '${script}' -Config '${config}'"`;
+          const r = await R.powershell(
+            `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '${lancement.replace(/'/g, "''")}' }
+` +
+              `if ($r.ReturnValue -ne 0) { "Echec de creation du processus de relance : code $($r.ReturnValue)"; exit 1 }
+` +
+              `"Processus de relance cree (PID $($r.ProcessId))"`,
+            { log }
+          );
+          if (r.code !== 0) return false;
+        } else spawn('sh', ['-c', `sleep 2; CONFIG='${config}' bash '${script}'`], { detached: true, stdio: 'ignore' }).unref();
         log("Actualiser le panneau dans quelques secondes : l'agent doit revenir en ligne.");
       },
     },
