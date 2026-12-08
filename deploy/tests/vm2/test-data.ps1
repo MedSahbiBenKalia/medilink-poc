@@ -109,7 +109,7 @@ const { Client } = require('pg');
   const c = new Client({ host: process.env.T_HOTE, port: 5432, user: process.env.T_USER, password: process.env.T_MDP, database: process.env.T_BASE, connectionTimeoutMillis: 8000 });
   await c.connect();
   const t = await c.query("select table_name from information_schema.tables where table_schema='public' order by 1");
-  console.log(JSON.stringify(t.rows.map((r) => r.table_name)));
+  console.log('TABLES=' + t.rows.map((r) => r.table_name).join(','));
   await c.end();
 })().catch((e) => { console.log(JSON.stringify({ erreur: String(e.message || e) })); process.exit(2); });
 '@
@@ -123,7 +123,9 @@ const { Client } = require('pg');
             $sortie = @(& node $fichierJs)
             $code = $LASTEXITCODE
             if ($code -ne 0) { Resultat "base $base" $false "connexion impossible : $(($sortie | Select-Object -Last 1))" 'mauvais mot de passe (infra\.env / -MotDePasse) ou base absente'; continue }
-            $tables = @($sortie | Select-Object -Last 1 | ConvertFrom-Json)
+            # liste "TABLES=a,b,c" (pas de JSON : ConvertFrom-Json sur un tableau donne un seul objet en PowerShell 5.1)
+            $ligneTables = [string]($sortie | Select-Object -Last 1)
+            $tables = @(($ligneTables -replace '^TABLES=', '') -split ',' | Where-Object { $_ })
             $manque = @($attendues[$base] | Where-Object { $tables -notcontains $_ })
             Resultat "base $base : tables" ($manque.Count -eq 0) ("{0} tables ({1})" -f $tables.Count, ($tables -join ', ')) "tables manquantes : $($manque -join ', ')"
         }

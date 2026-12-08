@@ -5,3 +5,6 @@ sudo tailscale up
 
 winget install Tailscale.Tailscale
 tailscale up
+
+
+panel\start-panel.ps1 -Config config/pc-3vm.json -Machine local
