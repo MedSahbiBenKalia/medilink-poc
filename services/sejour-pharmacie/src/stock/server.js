@@ -221,4 +221,6 @@ process.on('SIGINT', () => { clearInterval(pollTimer); process.exit(0); });
 process.on('SIGTERM', () => { clearInterval(pollTimer); process.exit(0); });
 
 console.log(`[stock] mode ESB/RabbitMQ : ${config.rabbitmqUrl}`);
+const bdd = (url) => { const u = new URL(url); return `${u.host}${u.pathname}`; };
 demarrer(app, config.stockPort, 'stock');
+console.log(`[stock] BDD ${bdd(config.dbPharmacieUrl)}`);

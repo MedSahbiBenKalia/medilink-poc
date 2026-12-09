@@ -11,7 +11,7 @@ SCENARIOS = Path(__file__).resolve().parent.parent / "scenario"
 
 ENTREE = Path(os.getenv(
     "DOSSIERSOINS_ENTREE",
-    "C:/medilink/dossiersoins/entree"
+    str(Path.home() / "medilink" / "dossiersoins" / "entree")
 ))
 
 FICHIERS = {

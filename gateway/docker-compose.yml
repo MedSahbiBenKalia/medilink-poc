@@ -1,0 +1,43 @@
+# MediLink - API Gateway Kong (tache 10), mode sans base (DB-less)
+#
+# Sur le PC4, dans gateway/ :
+#   copy .env.example .env            (demo multi-PC)   ou   copy .env.local.example .env   (plan B)
+#   docker compose up -d
+#   docker compose logs -f kong
+#
+# Apres modification de .env ou de kong.template.yml :
+#   docker compose up -d --force-recreate
+# Verifier la configuration sans demarrer Kong :
+#   docker compose run --rm kong kong config parse /tmp/kong.yml
+
+services:
+  kong:
+    image: kong:3.9
+    container_name: medilink-kong
+    env_file: .env
+    environment:
+      KONG_DATABASE: "off"
+      KONG_PROXY_LISTEN: "0.0.0.0:8000"
+      KONG_ADMIN_LISTEN: "0.0.0.0:8001"
+      KONG_ADMIN_GUI_LISTEN: "0.0.0.0:8002"
+      KONG_ADMIN_GUI_URL: "http://localhost:${KONG_GUI_PORT:-8002}"
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+    entrypoint: ["/bin/sh", "/kong-config/render.sh"]
+    volumes:
+      - ./kong.template.yml:/kong-config/kong.template.yml:ro
+      - ./render.sh:/kong-config/render.sh:ro
+    ports:
+      - "${KONG_PROXY_PORT:-8000}:8000"   # proxy : point d'entree des postes
+      - "${KONG_ADMIN_PORT:-8001}:8001"   # API d'administration (lecture de la config)
+      - "127.0.0.1:${KONG_GUI_PORT:-8002}:8002"  # Kong Manager, seulement sur le PC4 (captures)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # plan B sous Linux
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped

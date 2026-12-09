@@ -78,6 +78,15 @@ class Handler(BaseHTTPRequestHandler):
             })
             return
 
+        if path == "/dossiersoins/export":
+            self.respond(201, {
+                "statut": "EXPORTE",
+                "fichier": "export-test-%s.csv" % body.get("sejourId", ""),
+                "ipg": body.get("ipg"),
+                "sejourId": body.get("sejourId"),
+            })
+            return
+
         if path == "/esb-gestion/factures":
             patient = PATIENTS.get(body.get("ipg"))
             if (
@@ -131,6 +140,10 @@ class Handler(BaseHTTPRequestHandler):
                 "montantEncaisse": body["montant"],
                 "statut": "ENCAISSEE",
             })
+            return
+
+        if path == "/esb-gestion/sage/factures" and body.get("factureId") in INVOICES:
+            self.respond(201, {"factureId": body["factureId"], "fichier": "factures.csv"})
             return
 
         self.respond(404, {"error": "Route not found"})

@@ -27,9 +27,8 @@ sur le PC1, avec Java 17 et les Webapps Tasklist, Cockpit et Admin :
    ```
 
 3. Lancer ou redemarrer Camunda Run apres l'installation des bibliotheques.
-4. Verifier `http://localhost:28080/engine-rest/engine` dans cette configuration locale.
-   Si le port est libre sur le PC de demo, utiliser le port `8080` de `interfaces.md` a la
-   place en modifiant `CamundaRestUrl` dans `config.psd1`.
+4. Verifier `http://localhost:8080/engine-rest/engine` (port de `interfaces.md`).
+   Si le port est occupe, le changer dans Camunda Run et dans `CamundaRestUrl` de `config.psd1`.
 
 Le profil `all` de l'infrastructure reste reserve a PostgreSQL, RabbitMQ et Mailpit.
 
@@ -47,7 +46,7 @@ Le script de comptes cree les groupes `accueil`, `soins` et `facturation`, avec 
 utilisateurs `accueil1`, `medecin1` et `factu1`. En POC, chaque mot de passe est identique
 au nom de connexion, conformement a `interfaces.md`.
 
-Ouvrir ensuite Tasklist sur `http://localhost:28080/camunda/app/tasklist/`, se connecter
+Ouvrir ensuite Tasklist sur `http://localhost:8080/camunda/app/tasklist/`, se connecter
 avec `accueil1`, puis demarrer `processus1-admission-facturation`. Le formulaire de demarrage
 demande seulement l'IPG du patient et les URL de service.
 Les informations de couverture (numero assure, type, assureur) ne sont pas ressaisies : le Service
@@ -63,7 +62,9 @@ La verification des droits appelle `POST /couvertures/verification` avec le seul
 Le Service Couverture lit les donnees du patient, appelle l'ESB Soins et enregistre le
 resultat. Si les droits sont invalides, l'accueil peut regulariser la prise en charge;
 apres confirmation du Service Couverture, le processus ouvre directement le sejour sans
-relancer une verification ESB. Le service attend ensuite le message `sortieValidee` correle
+relancer une verification ESB. Apres la creation du sejour, la tache automatique "Exporter les actes"
+appelle `POST {dossiersoinsUrl}/dossiersoins/export` : l'API DossierSoins (tache 5) depose le CSV d'actes
+dans le dossier surveille par l'ESB Soins. Le service attend ensuite le message `sortieValidee` correle
 sur `ipg`. Une facture de plus de 3000 DT passe par le controle de facturation. La decision
 CNAM arrive par `reponseCnam`, correlee sur `bordereauId`. Un rejet ouvre la tache de
 correction; le connecteur ESB corrige et renvoie le bordereau avant l'attente de la decision

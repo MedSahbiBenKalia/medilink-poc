@@ -1,5 +1,8 @@
 # Tâche 2 : Service Patient et Service Couverture / Droits
 
+> Les mentions « PC2 », « PC3 », « jour J » et les adresses `192.168.1.x` decrivent le **plan initial** (5 PC sur un meme Wi-Fi).
+> Le deploiement reel (PC + 4 VM reliees par Tailscale, `100.106.0.x`) est decrit dans [`docs/reseau.md`](../../docs/reseau.md) ; les adresses y sont ecrites dans `panel/config/pc-4vm.json`, jamais dans le code.
+
 Deux services REST du domaine Soins, déployés sur le PC Soins (PC2, `192.168.1.12`) :
 
 | Service | Port | Rôle |

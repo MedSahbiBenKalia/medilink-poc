@@ -1,0 +1,4 @@
+# render.sh est execute dans le conteneur Linux : fins de ligne LF obligatoires,
+# meme si Git convertit en CRLF sur Windows (core.autocrlf=true).
+*.sh text eol=lf
+*.yml text eol=lf

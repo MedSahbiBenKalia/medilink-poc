@@ -17,7 +17,8 @@ $arguments = @(
     '--show-error',
     '--request', 'POST',
     '--form', 'deployment-name=medilink-processus1',
-    '--form', 'deployment-source=Task8'
+    '--form', 'deployment-source=Task8',
+    '--form', 'enable-duplicate-filtering=true'
 )
 
 foreach ($file in $files) {

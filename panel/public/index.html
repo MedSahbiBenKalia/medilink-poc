@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f2a3d">
+  <title>MediLink - Panneau de pilotage</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f2a3d'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%2333c3a0'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="entete">
+    <div class="marque">
+      <span class="logo">+</span>
+      <div>
+        <h1>MediLink</h1>
+        <p id="sous-titre">Panneau de pilotage</p>
+      </div>
+    </div>
+    <div class="resume" id="resume"></div>
+  </header>
+
+  <nav class="onglets" id="onglets">
+    <button data-onglet="demarrage" class="actif">Demarrage</button>
+    <button data-onglet="p1">Processus 1</button>
+    <button data-onglet="p2">Processus 2</button>
+    <button data-onglet="tests">Tests &amp; resultats</button>
+    <button data-onglet="liens">Liens &amp; comptes</button>
+  </nav>
+
+  <main>
+    <!-- ============================================================ DEMARRAGE -->
+    <section id="demarrage" class="page actif">
+      <div class="barre">
+        <button class="btn primaire grand" id="btn-tout-demarrer">&#9654; Tout demarrer</button>
+        <button class="btn danger" id="btn-tout-arreter">&#9632; Tout arreter</button>
+        <button class="btn" id="btn-actualiser">&#8635; Actualiser</button>
+        <span class="aide">Ordre : infrastructure &rarr; services, partenaires, Camunda (+ deploiement) &rarr; ESB, gateway.</span>
+      </div>
+      <div id="alertes"></div>
+      <div id="machines"></div>
+    </section>
+
+    <!-- ============================================================ PROCESSUS 1 -->
+    <section id="p1" class="page">
+      <div class="grille-2">
+        <div class="carte">
+          <h2>Demarrer une admission</h2>
+          <div class="scenarios" id="p1-scenarios"></div>
+          <form id="p1-form" class="ligne-form">
+            <label>IPG du patient <input name="ipg" id="p1-ipg" value="IPG-0001" pattern="IPG-\d+" required></label>
+            <button class="btn primaire" type="submit">&#9654; Demarrer le processus 1</button>
+          </form>
+          <details class="petit"><summary>URL transmises a Camunda</summary><pre id="p1-urls"></pre></details>
+        </div>
+        <div class="carte">
+          <h2>Comment ca avance</h2>
+          <ol class="etapes-aide">
+            <li><b>Verification des droits</b> : automatique (Couverture &rarr; ESB Soins &rarr; CNAM ou assureur).</li>
+            <li><b>Ouvrir le sejour</b> : tache Accueil, le lit libre est propose.</li>
+            <li>Les actes arrivent par le CSV DossierSoins (l'ESB Soins le traite en ~5 s).</li>
+            <li><b>Valider la sortie</b> : bouton sur l'instance (Sejour &rarr; ESB Soins &rarr; Camunda).</li>
+            <li>Facture, bordereau CNAM ; la reponse du portail arrive seule (~15 s).</li>
+            <li><b>Encaisser</b> la part patient &rarr; ecriture Sage &rarr; fin.</li>
+          </ol>
+        </div>
+      </div>
+      <h2 class="titre-section">Instances en cours <span class="compteur" id="p1-compteur"></span></h2>
+      <div id="p1-instances" class="instances"></div>
+      <h2 class="titre-section">Terminees</h2>
+      <div id="p1-historique"></div>
+    </section>
+
+    <!-- ============================================================ PROCESSUS 2 -->
+    <section id="p2" class="page">
+      <div class="grille-2">
+        <div class="carte">
+          <h2>Stock pharmacie</h2>
+          <p class="aide">&laquo; Declencher &raquo; consomme juste assez pour passer sous le seuil : le Service Stock publie
+            <code>stockSousSeuil</code> dans RabbitMQ, l'ESB Soins le lit et demarre le processus 2.</p>
+          <div id="p2-stocks"></div>
+        </div>
+        <div class="carte">
+          <h2>Demarrage direct (sans RabbitMQ)</h2>
+          <form id="p2-form" class="form-colonnes">
+            <label>Article <input name="codeArticle" value="PARA500" required></label>
+            <label>Libelle <input name="libelle" value="Paracetamol 500 mg"></label>
+            <label>Stock actuel <input name="stockActuel" type="number" value="95" required></label>
+            <label>Seuil <input name="seuil" type="number" value="100" required></label>
+            <button class="btn" type="submit">&#9654; Demarrer le processus 2</button>
+          </form>
+          <p class="aide">Scenarios : valider (nominal), montant &gt; 2000 DT (validation DAF), recevoir moins que commande (ecart), refuser.</p>
+        </div>
+      </div>
+      <h2 class="titre-section">Instances en cours <span class="compteur" id="p2-compteur"></span></h2>
+      <div id="p2-instances" class="instances"></div>
+      <h2 class="titre-section">Terminees</h2>
+      <div id="p2-historique"></div>
+    </section>
+
+    <!-- ============================================================ TESTS -->
+    <section id="tests" class="page">
+      <div class="grille-2">
+        <div class="carte">
+          <h2>Toutes les URL <button class="btn petit" id="btn-verifier">Verifier</button></h2>
+          <div id="verif-urls" class="aide">Teste chaque brique depuis le hub (le PC ou tourne ce panneau).</div>
+        </div>
+        <div class="carte">
+          <h2>Gateway Kong</h2>
+          <p class="aide">GET /api/patients/IPG-0001 a travers Kong (port 8000).</p>
+          <div class="boutons" id="sondes-gateway"></div>
+          <pre id="sonde-resultat" class="console courte"></pre>
+        </div>
+        <div class="carte">
+          <h2>Facture</h2>
+          <form id="form-facture" class="ligne-form">
+            <label>Numero <input name="id" value="FAC-0001"></label>
+            <button class="btn" type="submit">Afficher</button>
+          </form>
+          <pre id="facture-resultat" class="console courte"></pre>
+        </div>
+        <div class="carte">
+          <h2>Resultats sur les machines</h2>
+          <div class="boutons" id="actions-resultats"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ LIENS -->
+    <section id="liens" class="page">
+      <div class="grille-2">
+        <div class="carte"><h2>Outils</h2><div id="liste-liens" class="liens"></div></div>
+        <div class="carte"><h2>Comptes</h2><table class="tableau" id="comptes"></table>
+          <h3>Cles d'API Kong</h3><table class="tableau" id="cles"></table></div>
+        <div class="carte"><h2>Acces depuis le telephone</h2>
+          <ol class="etapes-aide">
+            <li>Installer Tailscale sur le telephone et se connecter au meme compte.</li>
+            <li>Sur ce PC, onglet Demarrage &rarr; action <b>Autoriser le panneau depuis Tailscale</b> (une fois, administrateur).</li>
+            <li>Ouvrir <code id="url-tel">http://&lt;IP Tailscale du PC&gt;:7070/?token=...</code> (adresse affichee dans la console du panneau).</li>
+          </ol>
+          <p class="aide">Hors de ce PC, chaque appel demande le jeton du panneau. Il est memorise dans le navigateur.</p>
+          <button class="btn petit" id="btn-oublier-jeton">Oublier le jeton</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Console des taches -->
+  <aside class="tiroir" id="tiroir">
+    <div class="tiroir-tete">
+      <strong id="tiroir-titre">Activite</strong>
+      <span id="tiroir-etat" class="badge"></span>
+      <span class="espace"></span>
+      <button class="btn petit" id="tiroir-jobs">Historique</button>
+      <button class="btn petit" id="tiroir-plier">Reduire</button>
+    </div>
+    <pre class="console" id="tiroir-console"></pre>
+  </aside>
+
+  <!-- Fenetre modale -->
+  <div class="modale" id="modale" hidden>
+    <div class="modale-boite">
+      <div class="modale-tete"><strong id="modale-titre"></strong><button class="btn petit" id="modale-fermer">Fermer</button></div>
+      <div id="modale-corps"></div>
+    </div>
+  </div>
+
+  <div id="notifs" class="notifs"></div>
+  <script src="app.js"></script>
+</body>
+</html>

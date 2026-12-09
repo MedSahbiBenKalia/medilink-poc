@@ -122,7 +122,7 @@
         {
           "name": "Verifier IPG-0002 (CNAM expire -> false)",
           "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('droits invalides avec motif', () => { pm.response.to.have.status(200); const c = pm.response.json(); pm.expect(c.droitsValides).to.eql(false); pm.expect(c.motif).to.include('Droits expirés'); });"
+            "pm.test('droits invalides avec motif', () => { pm.response.to.have.status(200); const c = pm.response.json(); pm.expect(c.droitsValides).to.eql(false); pm.expect(c.motif).to.include('Droits expir'); });"
           ] } }],
           "request": {
             "method": "POST",

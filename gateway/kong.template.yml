@@ -1,0 +1,207 @@
+# =====================================================================
+# MediLink - API Gateway Kong, mode sans base (DB-less) - tache 10
+#
+# Ce fichier est un MODELE : aucune IP ni aucun port ici.
+# Les ${...} sont remplaces au demarrage du conteneur par les valeurs
+# du fichier gateway/.env (voir docker-compose.yml). Le jour J, on ne
+# modifie que .env.
+#
+# Point d'entree unique : http://<PC4>:8000/api/...  + en-tete "apikey"
+#   - sans cle ou cle inconnue      -> 401
+#   - cle d'un role non autorise    -> 403 (plugin acl)
+#   - trop de requetes              -> 429 (plugin rate-limiting)
+# Les cles simulent le Service Habilitation : une cle = un role.
+# =====================================================================
+_format_version: "3.0"
+_transform: true
+
+# ---------------------------------------------------------------------
+# Plugins globaux : s'appliquent a toutes les routes
+# ---------------------------------------------------------------------
+plugins:
+  # Authentification par cle d'API (en-tete "apikey" ou parametre ?apikey=)
+  - name: key-auth
+    config:
+      key_names: [apikey]
+      key_in_header: true
+      key_in_query: true
+      key_in_body: false
+      hide_credentials: true        # la cle n'est pas transmise aux services
+
+  # Limite de debit par consommateur (= par role)
+  - name: rate-limiting
+    config:
+      second: ${RATE_LIMIT_SECOND}
+      minute: ${RATE_LIMIT_MINUTE}
+      policy: local
+      limit_by: consumer
+      fault_tolerant: true
+      hide_client_headers: false    # en-tetes X-RateLimit-* visibles dans Postman
+
+  # Identifiant de correlation, pour suivre une requete dans les logs des ESB
+  - name: correlation-id
+    config:
+      header_name: X-Correlation-ID
+      generator: uuid
+      echo_downstream: true
+
+  # Journal JSON de chaque requete (une ligne par requete, refus 401/403/429 compris) : role, route, service,
+  # adresse transmise a la brique, code de reponse, latences. A lire avec deploy/vm1/logs-kong.sh
+  - name: file-log
+    config:
+      path: /tmp/kong-requests.log
+      reopen: true
+
+# ---------------------------------------------------------------------
+# Consommateurs : un par role (interfaces.md section 8)
+# ---------------------------------------------------------------------
+consumers:
+  - username: accueil
+    custom_id: role-accueil
+    keyauth_credentials: [{ key: "${CLE_ACCUEIL}" }]
+    acls: [{ group: accueil }]
+  - username: soins
+    custom_id: role-soins
+    keyauth_credentials: [{ key: "${CLE_SOINS}" }]
+    acls: [{ group: soins }]
+  - username: facturation
+    custom_id: role-facturation
+    keyauth_credentials: [{ key: "${CLE_FACTURATION}" }]
+    acls: [{ group: facturation }]
+  - username: pharmacie
+    custom_id: role-pharmacie
+    keyauth_credentials: [{ key: "${CLE_PHARMACIE}" }]
+    acls: [{ group: pharmacie }]
+  - username: admin
+    custom_id: role-admin
+    keyauth_credentials: [{ key: "${CLE_ADMIN}" }]
+    acls: [{ group: admin }]
+
+# ---------------------------------------------------------------------
+# Services et routes
+# strip_path: true -> /api/patients/IPG-0001 devient <PATIENT_URL>/patients/IPG-0001
+# ---------------------------------------------------------------------
+services:
+  # --- Domaine Soins (PC2) ---
+  - name: service-patient
+    url: ${PATIENT_URL}/patients
+    connect_timeout: ${UPSTREAM_TIMEOUT_MS}
+    read_timeout: ${UPSTREAM_TIMEOUT_MS}
+    routes:
+      - name: route-patients
+        paths: [/api/patients]
+        strip_path: true
+    plugins:
+      - name: acl
+        config: { allow: [accueil, soins, admin] }
+
+  - name: service-couverture
+    url: ${COUVERTURE_URL}/couvertures
+    connect_timeout: ${UPSTREAM_TIMEOUT_MS}
+    read_timeout: ${UPSTREAM_TIMEOUT_MS}
+    routes:
+      - name: route-couvertures
+        paths: [/api/couvertures]
+        strip_path: true
+    plugins:
+      - name: acl
+        config: { allow: [accueil, admin] }
+
+  - name: service-sejours
+    url: ${SEJOUR_URL}/sejours
+    connect_timeout: ${UPSTREAM_TIMEOUT_MS}
+    read_timeout: ${UPSTREAM_TIMEOUT_MS}
+    routes:
+      - name: route-sejours
+        paths: [/api/sejours]
+        strip_path: true
+    plugins:
+      - name: acl
+        config: { allow: [accueil, soins, admin] }
+
+  - name: service-lits
+    url: ${SEJOUR_URL}/lits
+    connect_timeout: ${UPSTREAM_TIMEOUT_MS}
+    read_timeout: ${UPSTREAM_TIMEOUT_MS}
+    routes:
+      - name: route-lits
+        paths: [/api/lits]
+        strip_path: true
+    plugins:
+      - name: acl
+        config: { allow: [accueil, soins, admin] }
+
+  - name: service-stocks
+    url: ${STOCK_URL}/stocks
+    connect_timeout: ${UPSTREAM_TIMEOUT_MS}
+    read_timeout: ${UPSTREAM_TIMEOUT_MS}
+    routes:
+      - name: route-stocks
+        paths: [/api/stocks]
+        strip_path: true
+    plugins:
+      - name: acl
+        config: { allow: [soins, pharmacie, admin] }
+
+  # --- Domaine Gestion (PC3) ---
+  - name: service-facturation
+    url: ${FACTURATION_URL}/factures
+    connect_timeout: ${UPSTREAM_TIMEOUT_MS}
+    read_timeout: ${UPSTREAM_TIMEOUT_MS}
+    routes:
+      - name: route-factures
+        paths: [/api/factures]
+        strip_path: true
+    plugins:
+      - name: acl
+        config: { allow: [facturation, admin] }
+
+  - name: service-commandes
+    url: ${COMMANDES_URL}/commandes
+    connect_timeout: ${UPSTREAM_TIMEOUT_MS}
+    read_timeout: ${UPSTREAM_TIMEOUT_MS}
+    routes:
+      - name: route-commandes
+        paths: [/api/commandes]
+        strip_path: true
+    plugins:
+      - name: acl
+        config: { allow: [pharmacie, facturation, admin] }
+
+  # --- Workflow (PC1) ---
+  - name: camunda
+    url: ${CAMUNDA_URL}
+    connect_timeout: ${UPSTREAM_TIMEOUT_MS}
+    read_timeout: ${UPSTREAM_TIMEOUT_MS}
+    routes:
+      - name: route-workflow
+        paths: [/api/workflow]
+        strip_path: true
+    plugins:
+      - name: acl
+        config: { allow: [accueil, soins, facturation, pharmacie, admin] }
+
+  # --- ESB (PC2 et PC3) ---
+  - name: esb-soins
+    url: ${ESB_SOINS_URL}
+    connect_timeout: ${UPSTREAM_TIMEOUT_MS}
+    read_timeout: ${UPSTREAM_TIMEOUT_MS}
+    routes:
+      - name: route-esb-soins
+        paths: [/api/esb-soins]
+        strip_path: true
+    plugins:
+      - name: acl
+        config: { allow: [soins, admin] }
+
+  - name: esb-gestion
+    url: ${ESB_GESTION_URL}
+    connect_timeout: ${UPSTREAM_TIMEOUT_MS}
+    read_timeout: ${UPSTREAM_TIMEOUT_MS}
+    routes:
+      - name: route-esb-gestion
+        paths: [/api/esb-gestion]
+        strip_path: true
+    plugins:
+      - name: acl
+        config: { allow: [facturation, pharmacie, admin] }

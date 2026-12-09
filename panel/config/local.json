@@ -1,0 +1,45 @@
+{
+  "_aide": "Tout sur UN PC. Lancer : node server.js (ou start-panel.ps1). Les chemins peuvent utiliser ~ (dossier utilisateur) et ${repo} (racine du depot).",
+  "panelPort": 7070,
+  "bind": "0.0.0.0",
+  "token": "",
+  "defaultMachine": "local",
+  "muleArgs": "-M-Denv=local",
+  "machines": [
+    {
+      "id": "local",
+      "label": "Ce PC",
+      "panelUrl": "http://localhost:7070",
+      "infraProfile": "all",
+      "components": ["infra", "patient", "couverture", "sejour", "stock", "facturation", "commandes", "cnam", "mockoon", "dossiersoins", "camunda", "esb", "gateway"]
+    }
+  ],
+  "urls": {
+    "camunda": "http://localhost:8080",
+    "patient": "http://localhost:8091",
+    "couverture": "http://localhost:8092",
+    "sejour": "http://localhost:8093",
+    "stock": "http://localhost:8094",
+    "facturation": "http://localhost:8095",
+    "commandes": "http://localhost:8096",
+    "esbSoins": "http://localhost:8081/esb-soins",
+    "esbGestion": "http://localhost:8082/esb-gestion",
+    "dossiersoins": "http://localhost:8105",
+    "cnam": "http://localhost:8101",
+    "assureur": "http://localhost:8102",
+    "portail": "http://localhost:8103",
+    "fournisseur": "http://localhost:8104",
+    "kong": "http://localhost:8000",
+    "kongManager": "http://localhost:8002",
+    "rabbitmq": "http://localhost:15672",
+    "mailpit": "http://localhost:8025"
+  },
+  "paths": {
+    "camundaRun": "C:/camunda",
+    "soapuiBin": "C:/Program Files/SmartBear/SoapUI-5.10.1/bin",
+    "muleHome": "C:/AnypointStudio/plugins/org.mule.tooling.server.4.13.ee_7.25.0.202611031411/mule",
+    "anypointStudio": "C:/AnypointStudio/AnypointStudio.exe",
+    "sageDir": "C:/medilink/sage/import",
+    "dossiersoinsRoot": "~/medilink/dossiersoins"
+  }
+}

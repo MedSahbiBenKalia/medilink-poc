@@ -119,4 +119,6 @@ app.get('/couvertures/:ipg', async (req, res) => {
 });
 
 console.log(`[couverture] mode ESB : ${config.esbMode}`);
+const bdd = (url) => { const u = new URL(url); return `${u.host}${u.pathname}`; };
 demarrer(app, config.couverturePort, 'couverture');
+console.log(`[couverture] BDD ${bdd(config.dbUrl)}`);

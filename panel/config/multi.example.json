@@ -1,0 +1,77 @@
+{
+  "_aide": [
+    "Plusieurs machines reliees par Tailscale. Copier en config/multi.json et remplacer les 100.x.x.x par les IP Tailscale (tailscale ip -4).",
+    "Le MEME fichier est copie sur chaque machine ; chacune lance : node server.js --config config/multi.json --machine <id>",
+    "Le meme jeton (token) doit etre utilise partout : le remplir ici.",
+    "Une machine sans panelUrl (ex. Railway) n'a pas d'agent : le hub teste seulement ses ports sur 'host'.",
+    "Les URL de 'urls' sont utilisees par le hub ET passees a Camunda : mettre les adresses Tailscale.",
+    "Tout le reste (services/*/.env, gateway/.env, callback Mockoon, adresses des ESB) est ECRIT par le panneau a partir de ce fichier : action 'Appliquer la configuration' (faite aussi automatiquement a chaque demarrage)."
+  ],
+  "panelPort": 7070,
+  "bind": "0.0.0.0",
+  "token": "REMPLACER-PAR-UN-JETON-COMMUN",
+  "defaultMachine": "laptop",
+  "muleArgs": "-M-Denv=local",
+  "machines": [
+    {
+      "id": "laptop",
+      "label": "Laptop - Integration (ESB, DossierSoins, Gateway)",
+      "panelUrl": "http://100.64.0.10:7070",
+      "components": ["esb", "dossiersoins", "gateway"]
+    },
+    {
+      "id": "vm1",
+      "label": "VM 1 - Camunda",
+      "panelUrl": "http://100.64.0.11:7070",
+      "paths": { "camundaRun": "C:/camunda" },
+      "components": ["camunda"]
+    },
+    {
+      "id": "vm2",
+      "label": "VM 2 - Donnees et messagerie",
+      "panelUrl": "http://100.64.0.12:7070",
+      "infraProfile": "all",
+      "components": ["infra"]
+    },
+    {
+      "id": "railway",
+      "label": "Railway - Services metier (sans agent)",
+      "host": "100.64.0.13",
+      "components": ["patient", "couverture", "sejour", "stock", "facturation", "commandes"]
+    },
+    {
+      "id": "vm4",
+      "label": "VM 4 - Partenaires externes",
+      "panelUrl": "http://100.64.0.14:7070",
+      "components": ["cnam", "mockoon"]
+    }
+  ],
+  "urls": {
+    "camunda": "http://100.64.0.11:8080",
+    "patient": "http://100.64.0.13:8091",
+    "couverture": "http://100.64.0.13:8092",
+    "sejour": "http://100.64.0.13:8093",
+    "stock": "http://100.64.0.13:8094",
+    "facturation": "http://100.64.0.13:8095",
+    "commandes": "http://100.64.0.13:8096",
+    "esbSoins": "http://100.64.0.10:8081/esb-soins",
+    "esbGestion": "http://100.64.0.10:8082/esb-gestion",
+    "dossiersoins": "http://100.64.0.10:8105",
+    "cnam": "http://100.64.0.14:8101",
+    "assureur": "http://100.64.0.14:8102",
+    "portail": "http://100.64.0.14:8103",
+    "fournisseur": "http://100.64.0.14:8104",
+    "kong": "http://100.64.0.10:8000",
+    "kongManager": "http://100.64.0.10:8002",
+    "rabbitmq": "http://100.64.0.12:15672",
+    "mailpit": "http://100.64.0.12:8025"
+  },
+  "paths": {
+    "camundaRun": "C:/camunda",
+    "soapuiBin": "C:/Program Files/SmartBear/SoapUI-5.10.1/bin",
+    "muleHome": "C:/AnypointStudio/plugins/org.mule.tooling.server.4.13.ee_7.25.0.202611031411/mule",
+    "anypointStudio": "C:/AnypointStudio/AnypointStudio.exe",
+    "sageDir": "C:/medilink/sage/import",
+    "dossiersoinsRoot": "~/medilink/dossiersoins"
+  }
+}

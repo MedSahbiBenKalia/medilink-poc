@@ -1,5 +1,8 @@
 ﻿# ESB Gestion (tache 7) - PC3, port 8082
 
+> Les mentions « PC2 », « PC3 », « jour J » et les adresses `192.168.1.x` decrivent le **plan initial** (5 PC sur un meme Wi-Fi).
+> Le deploiement reel (PC + 4 VM reliees par Tailscale, `100.106.0.x`) est decrit dans [`docs/reseau.md`](../docs/reseau.md) ; les adresses y sont ecrites dans `panel/config/pc-4vm.json`, jamais dans le code.
+
 Application Mule 4 qui relie le domaine Gestion au workflow Camunda, au portail CNAM, a Sage et a Mailpit,
 **uniquement par configuration** (HTTP, Transform Message / DataWeave, Until Successful, File / SFTP, Email).
 Contrat : [`../interfaces.md`](../interfaces.md) sections 5, 6 et 9.
