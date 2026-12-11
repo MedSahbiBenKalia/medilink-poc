@@ -207,6 +207,16 @@ function Enable-FonctionnalitesWsl {
         if ($r.RestartNeeded) { $redemarrer = $true }
         Write-Host "  fonctionnalite $nom : activee."
     }
+    # Windows Server : WSL 2 a aussi besoin du role Hyper-V (sans lui : HCS_E_HYPERV_NOT_INSTALLED a l'import)
+    if ((Get-CimInstance Win32_OperatingSystem).ProductType -ne 1 -and (Get-Command Install-WindowsFeature -ErrorAction SilentlyContinue)) {
+        if ((Get-WindowsFeature -Name Hyper-V).Installed) {
+            Write-Host '  role Hyper-V : deja installe.'
+        } else {
+            $r = Install-WindowsFeature -Name Hyper-V -IncludeManagementTools
+            if ("$($r.RestartNeeded)" -eq 'Yes') { $redemarrer = $true }
+            Write-Host '  role Hyper-V : installe.'
+        }
+    }
     return $redemarrer
 }
 

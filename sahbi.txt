@@ -11,3 +11,5 @@ panel\start-panel.ps1 -Config config/pc-4vm.json -Machine local
 
 
 winget install --id Git.Git -e --source winget
+
+git clone -b deploy/multi-machine https://github.com/MedSahbiBenKalia/medilink-poc.git C:\medilink-poc
