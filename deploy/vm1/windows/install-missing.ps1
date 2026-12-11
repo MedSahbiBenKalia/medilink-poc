@@ -14,7 +14,7 @@
 #
 # Ce que le script fait, dans l'ordre : Git, Node.js 22, Tailscale, Docker (Windows 10/11 : Docker Desktop ;
 # Windows Server : moteur Docker dans une distribution WSL 2), clone du depot, jeton du panneau, regle du pare-feu
-# (8000, 8001, 8091-8096, 7070), redirections Tailscale -> WSL (mode wsl seulement), image Kong, gateway\.env, puis check-install.ps1.
+# (8000, 8001, 8002, 8091-8096, 7070), redirections Tailscale -> WSL (mode wsl seulement), image Kong, gateway\.env, puis check-install.ps1.
 # Windows Server : la 1re fois, l'activation de WSL demande UN redemarrage : le script s'arrete, redemarrer, le relancer.
 # Il ne connecte PAS Tailscale (tailscale up demande une connexion dans un navigateur).
 # Les adresses Tailscale des briques ne sont pas dans ce script : elles viennent de la config du panneau.
@@ -100,11 +100,11 @@ if ($Jeton) {
 # ---------------------------------------------------------------- Pare-feu et redirections
 # 172.16.0.0/12 : le reseau de WSL / Docker, pour que Kong (dans Docker) joigne les services de cette machine par son adresse Tailscale
 Write-Titre 'Pare-feu Windows'
-Set-ReglePareFeu $RegleParefeu '8000,8001,8091-8096,7070' '100.64.0.0/10,172.16.0.0/12'
+Set-ReglePareFeu $RegleParefeu '8000,8001,8002,8091-8096,7070' '100.64.0.0/10,172.16.0.0/12'
 
 if ($mode -eq 'wsl') {
     Write-Titre 'Redirections Tailscale vers WSL'
-    Update-PortProxy @(8000, 8001)
+    Update-PortProxy @(8000, 8001, 8002)
 }
 
 # ---------------------------------------------------------------- Image Kong et gateway\.env

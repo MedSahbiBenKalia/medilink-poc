@@ -1,6 +1,6 @@
 {
   "_aide": [
-    "Etape 4 = pc-3vm-kong.json (PC + VM1 services et gateway Kong + VM2 donnees + VM3 partenaires) + VM4 Azure Windows : Camunda 7 (moteur, Tasklist, Cockpit) quitte le PC. Le PC ne garde que les 2 ESB et le generateur DossierSoins. Kong Manager n'est pas expose : ssh -L 8002:localhost:8002 dev.new puis http://localhost:8002.",
+    "Etape 4 = pc-3vm-kong.json (PC + VM1 services et gateway Kong + VM2 donnees + VM3 partenaires) + VM4 Azure Windows : Camunda 7 (moteur, Tasklist, Cockpit) quitte le PC. Le PC ne garde que les 2 ESB et le generateur DossierSoins. Kong Manager est joignable via Tailscale : http://100.106.0.2:8002.",
     "Le MEME fichier est utilise sur toutes les machines. PC : panel/start-panel.ps1 -Config config/pc-4vm.json -Machine local",
     "Agents : VM1 bash deploy/vm1/linux/start-agent.sh | VM2 bash deploy/vm2/linux/start-agent.sh | VM3 powershell deploy/vm3/start-agent.ps1 | VM4 powershell deploy/vm4/start-agent.ps1 (chacun accepte CONFIG=config/pc-4vm.json, -Config pour VM3).",
     "Jeton : pas dans ce fichier. Mettre le MEME jeton dans panel/.token sur chaque machine (voir deploy/docs/railway-troubleshooting.md).",
@@ -60,6 +60,7 @@
     "portail": "http://100.106.0.4:8103",
     "fournisseur": "http://100.106.0.4:8104",
     "kong": "http://100.106.0.2:8000",
+    "kongManager": "http://100.106.0.2:8002",
     "rabbitmq": "http://100.106.0.3:15672",
     "mailpit": "http://100.106.0.3:8025"
   },

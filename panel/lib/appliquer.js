@@ -125,6 +125,7 @@ function appliquerConfig(cfg, machine, log) {
     };
     if (!existe(f) && existe(path.join(R, 'gateway', '.env.local.example'))) fs.copyFileSync(path.join(R, 'gateway', '.env.local.example'), f);
     for (const [k, v] of Object.entries(carte)) if (v) cle(f, k, pourDocker(v));
+    if (U.kongManager) cle(f, 'KONG_GUI_URL', U.kongManager);   // URL du navigateur : pas de reecriture Docker
   }
 
   return modifies;

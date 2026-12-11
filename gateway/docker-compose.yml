@@ -20,7 +20,7 @@ services:
       KONG_PROXY_LISTEN: "0.0.0.0:8000"
       KONG_ADMIN_LISTEN: "0.0.0.0:8001"
       KONG_ADMIN_GUI_LISTEN: "0.0.0.0:8002"
-      KONG_ADMIN_GUI_URL: "http://localhost:${KONG_GUI_PORT:-8002}"
+      KONG_ADMIN_GUI_URL: "${KONG_GUI_URL:-http://localhost:8002}"
       KONG_PROXY_ACCESS_LOG: /dev/stdout
       KONG_ADMIN_ACCESS_LOG: /dev/stdout
       KONG_PROXY_ERROR_LOG: /dev/stderr
@@ -32,7 +32,7 @@ services:
     ports:
       - "${KONG_PROXY_PORT:-8000}:8000"   # proxy : point d'entree des postes
       - "${KONG_ADMIN_PORT:-8001}:8001"   # API d'administration (lecture de la config)
-      - "127.0.0.1:${KONG_GUI_PORT:-8002}:8002"  # Kong Manager, seulement sur le PC4 (captures)
+      - "${KONG_GUI_PORT:-8002}:8002"   # Kong Manager (interface web), joignable via Tailscale
     extra_hosts:
       - "host.docker.internal:host-gateway"   # plan B sous Linux
     healthcheck:

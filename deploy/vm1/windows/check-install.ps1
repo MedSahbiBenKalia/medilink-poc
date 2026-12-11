@@ -99,12 +99,12 @@ Write-Etat 'Jeton du panneau' ((Test-Path $jeton) -and ((Get-Item $jeton).Length
 
 Write-Host ''
 Write-Host '--- Reseau'
-Write-Etat 'Pare-feu Windows' ($null -ne (Get-NetFirewallRule -DisplayName $RegleParefeu -ErrorAction SilentlyContinue)) "regle '$RegleParefeu' (8000, 8001, 8091-8096, 7070)" 'install-missing.ps1 (en administrateur)'
+Write-Etat 'Pare-feu Windows' ($null -ne (Get-NetFirewallRule -DisplayName $RegleParefeu -ErrorAction SilentlyContinue)) "regle '$RegleParefeu' (8000, 8001, 8002, 8091-8096, 7070)" 'install-missing.ps1 (en administrateur)'
 if ($mode -eq 'wsl') {
     $ipTs = Get-IpTailscale
     if ($ipTs) {
-        $presents = @(Get-PortProxyPresents @(8000, 8001) $ipTs)
-        Write-Etat 'Redirections Tailscale' ($presents.Count -eq 2) "$($presents.Count) sur 2 ports Kong ($ipTs vers WSL)" 'install-missing.ps1 (en administrateur)'
+        $presents = @(Get-PortProxyPresents @(8000, 8001, 8002) $ipTs)
+        Write-Etat 'Redirections Tailscale' ($presents.Count -eq 3) "$($presents.Count) sur 3 ports Kong ($ipTs vers WSL)" 'install-missing.ps1 (en administrateur)'
     } else { Write-Etat 'Redirections Tailscale' $false 'adresse Tailscale inconnue' 'tailscale up' }
 }
 

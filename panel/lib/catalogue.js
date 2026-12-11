@@ -114,7 +114,7 @@ function briques(cfg, machine) {
       type: 'docker',
       cwd: path.join(R, 'gateway'),
       compose: 'docker compose',
-      ports: [8000, 8001],
+      ports: [8000, 8001, 8002],
       demarrageS: 90,
     },
   ];
