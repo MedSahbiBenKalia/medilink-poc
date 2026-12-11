@@ -2,7 +2,7 @@
 # VM1 (Railway, Linux) : installe ce qui manque pour les 6 services et la gateway Kong. Relancable : ce qui est deja la est saute.
 #
 # Usage (depuis la racine du depot, apres un `git pull`) :
-#   bash deploy/vm1/install-missing.sh
+#   bash deploy/vm1/linux/install-missing.sh
 #
 # Ce que le script fait, dans l'ordre : curl et git, Node.js 22, Docker (client), Docker Compose (plugin), demarrage du
 # service Docker s'il ne tourne pas, image Kong, puis gateway/.env a partir de la config du panneau (config/pc-4vm.json).
@@ -10,7 +10,7 @@
 # Variables : CONFIG=config/pc-4vm.json (config du panneau), IMAGE_KONG=kong:3.9
 # Journal du service Docker lance a la main : /app/logs/dockerd.log
 
-RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../../.." && pwd)"
 CONFIG="${CONFIG:-config/pc-4vm.json}"
 IMAGE_KONG="${IMAGE_KONG:-kong:3.9}"
 LOGS="${LOGS:-/app/logs}"
@@ -103,4 +103,4 @@ titre "gateway/.env"
 ( cd "$RACINE/panel" && node ../deploy/vm1/lib/appliquer-config.js --config "$CONFIG" --machine railway ) || { echo "  Echec de l'ecriture de la configuration."; exit 1; }
 
 titre "Controle"
-bash "$RACINE/deploy/vm1/check-install.sh"
+bash "$RACINE/deploy/vm1/linux/check-install.sh"

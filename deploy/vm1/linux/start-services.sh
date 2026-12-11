@@ -2,9 +2,9 @@
 # VM1 (Railway, Linux) : configure et demarre les 6 services Node MediLink.
 #
 # Usage (depuis la racine du depot, apres un `git pull`) :
-#   bash deploy/vm1/start-services.sh
-#   PC=100.106.0.1 bash deploy/vm1/start-services.sh     # autre adresse du PC
-#   DATA=100.106.0.3 bash deploy/vm1/start-services.sh   # PostgreSQL + RabbitMQ sur la VM2 Azure
+#   bash deploy/vm1/linux/start-services.sh
+#   PC=100.106.0.1 bash deploy/vm1/linux/start-services.sh     # autre adresse du PC
+#   DATA=100.106.0.3 bash deploy/vm1/linux/start-services.sh   # PostgreSQL + RabbitMQ sur la VM2 Azure
 #
 # Prerequis :
 #   - tailscaled en mode tun (interface tailscale0), voir deploy/docs/railway-troubleshooting.md
@@ -16,7 +16,7 @@
 
 PC="${PC:-100.106.0.1}"                      # adresse Tailscale du PC (ESB Soins)
 DATA="${DATA:-$PC}"                          # machine des donnees (PostgreSQL, RabbitMQ) : le PC par defaut
-RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../../.." && pwd)"
 SVC="$RACINE/services"
 LOGS="${LOGS:-/app/logs}"
 mkdir -p "$LOGS"

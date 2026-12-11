@@ -138,7 +138,7 @@ Actions under the components. Each machine only shows the actions that fit its r
 
 | Group | Action | Where | When |
 |---|---|---|---|
-| Preparation | Demarrer Docker Desktop / le service Docker | machines with Docker (infra, Kong) | Docker is not running (Windows: Docker Desktop; Linux: systemd, `service`, or `dockerd`) |
+| Preparation | Demarrer Docker (Docker Desktop, ou le moteur dans WSL 2) / le service Docker | machines with Docker (infra, Kong) | Docker is not running (Windows: Docker Desktop; Linux: systemd, `service`, or `dockerd`) |
 | | Appliquer la configuration | machines with services, Kong or Mockoon | writes the `.env` / generated files from the panel's configuration (automatic at each start) |
 | | Creer les dossiers DossierSoins et Sage | PC (ESB, DossierSoins) | done automatically at start; manual if needed |
 | | Installer le connecteur HTTP de Camunda (une fois) | Camunda machine | first installation |
@@ -296,8 +296,8 @@ On every machine with an agent:
    | Machine | Needs |
    |---|---|
    | PC (`local`) | Node.js, Python + FastAPI/Uvicorn, Anypoint Studio + Maven (section 2.3) |
-   | VM1 (`railway`, Linux) | Node.js, Docker (Kong); `bash deploy/vm1/install-missing.sh` |
-   | VM2 (`vm2`, Linux) | Node.js, Docker + Compose; `bash deploy/vm2/install.sh` |
+   | VM1 (`railway`, Linux or Windows) | Node.js, Docker (Kong); Linux `bash deploy/vm1/linux/install-missing.sh`, Windows `deploy\vm1\windows\install-missing.ps1` (as administrator) |
+   | VM2 (`vm2`, Linux or Windows) | Node.js, Docker + Compose; Linux `bash deploy/vm2/linux/install.sh`, Windows `deploy\vm2\windows\install-missing.ps1` (as administrator; Windows Server runs Docker in WSL 2: Azure size with nested virtualization, not the B series) |
    | VM3 (`vm3`, Windows) | Node.js, SoapUI 5.10.1, Mockoon CLI; `deploy\vm3\install-missing.ps1` |
    | VM4 (`vm4`, Windows) | Node.js, JDK 17, Camunda Run in `C:\camunda`; `deploy\vm4\install-missing.ps1` |
 
@@ -369,7 +369,7 @@ cd panel
 ```
 
 On each VM, run its agent script from the repository root (they default to `config/pc-4vm.json`):
-`bash deploy/vm1/start-agent.sh`, `bash deploy/vm2/start-agent.sh`, `powershell -ExecutionPolicy Bypass -File deploy\vm3\start-agent.ps1`,
+`bash deploy/vm1/linux/start-agent.sh`, `bash deploy/vm2/linux/start-agent.sh` (or, if VM1/VM2 are Windows, `powershell -ExecutionPolicy Bypass -File deploy\vm1\windows\start-agent.ps1` / `deploy\vm2\windows\start-agent.ps1`), `powershell -ExecutionPolicy Bypass -File deploy\vm3\start-agent.ps1`,
 `powershell -ExecutionPolicy Bypass -File deploy\vm4\start-agent.ps1`. After a `git pull`, the panel actions **Mettre a jour le code** and
 **Redemarrer l'agent** (group Maintenance) do the same without logging into the VM. For a custom `multi.json`, pass it with
 `-Config config/multi.json` (or `CONFIG=config/multi.json` on Linux).

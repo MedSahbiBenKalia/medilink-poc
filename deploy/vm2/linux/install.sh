@@ -2,7 +2,7 @@
 # VM2 (Azure, Ubuntu) : installe une fois Docker, Node.js 22 (pour l'agent du panneau) et Tailscale.
 #
 # Usage (depuis la racine du depot) :
-#   bash deploy/vm2/install.sh
+#   bash deploy/vm2/linux/install.sh
 #
 # Relancable : ce qui est deja installe est saute.
 # Ensuite : se deconnecter / reconnecter (ssh) pour utiliser docker sans sudo, puis `sudo tailscale up`.
@@ -42,4 +42,4 @@ echo
 echo "Etapes suivantes :"
 echo "  1. exit, puis se reconnecter en ssh (groupe docker)"
 echo "  2. sudo tailscale up            (ouvrir le lien affiche et se connecter au meme compte que le PC)"
-echo "  3. bash deploy/vm2/start-data.sh"
+echo "  3. bash deploy/vm2/linux/start-data.sh"

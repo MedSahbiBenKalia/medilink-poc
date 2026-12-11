@@ -27,7 +27,7 @@ Point d'entree unique de MediLink pour les **postes de travail** : ils appellent
 
 ## Demarrer (VM1, PC4 du plan initial, ou plan B)
 
-Deploiement reel : `bash deploy/vm1/start-gateway.sh` sur la VM1 (ou le panneau : composant Gateway). A la main, Docker doit etre lance (Docker Desktop sous Windows). Dans `gateway/` :
+Deploiement reel : `bash deploy/vm1/linux/start-gateway.sh` sur la VM1 (ou le panneau : composant Gateway). A la main, Docker doit etre lance (Docker Desktop sous Windows). Dans `gateway/` :
 
 ```powershell
 copy .env.example .env          # demo multi-PC  (plan B : copy .env.local.example .env)

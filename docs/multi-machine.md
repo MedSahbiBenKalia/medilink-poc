@@ -19,7 +19,7 @@ Addresses, ports, who talks to whom and firewall rules: [`reseau.md`](reseau.md)
 | VM3 | `vm3` | `100.106.0.4` | Azure, Windows Server 2025 | External partners (fake) | CNAM SOAP (8101), insurer (8102), CNAM portal (8103), supplier (8104) |
 | VM4 | `vm4` | `100.106.0.5` | Azure, Windows Server 2025 | Workflow | Camunda 7 (8080) |
 
-Scripts per machine are in `deploy/vm1/` (Railway), `deploy/vm2/`, `deploy/vm3/` and `deploy/vm4/`; their PC-side tests are in
+Scripts per machine are in `deploy/vm1/` (Railway) and `deploy/vm2/` (each with a `linux/` and a `windows/` folder: the panel picks the one of the machine's OS), `deploy/vm3/`, `deploy/vm3/` and `deploy/vm4/`; their PC-side tests are in
 `deploy/tests/vmN/`. Every machine runs a panel **agent**; the panel on the PC is the hub (see `panel/GUIDE.md`, section 9).
 
 ## What goes through Kong

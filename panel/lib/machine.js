@@ -23,6 +23,12 @@ function lireFin(fichier, octets = 48 * 1024) {
 
 module.exports = function creerMachine(cfg) {
   const machine = cfg.self;
+  // Windows Server : deploy/*/windows/install-missing.ps1 installe une commande "docker.cmd" (moteur Docker dans WSL 2) dans ce
+  // dossier et l'ajoute au PATH de la machine ; un agent lance avant l'installation ne la voit pas : on l'ajoute ici.
+  const dossierDockerWsl = path.join(process.env.ProgramData || 'C:\\ProgramData', 'MediLink', 'bin');
+  if (R.WINDOWS && fs.existsSync(path.join(dossierDockerWsl, 'docker.cmd')) && !String(process.env.PATH || '').toLowerCase().includes(dossierDockerWsl.toLowerCase())) {
+    process.env.PATH = `${process.env.PATH};${dossierDockerWsl}`;
+  }
   const toutes = briques(cfg, machine);
   const miennes = toutes.filter((b) => (machine.components || []).includes(b.id));
   const parId = (id) => {
@@ -57,6 +63,15 @@ module.exports = function creerMachine(cfg) {
     const test = await R.executer('docker info --format "{{.ServerVersion}}"', { delaiMs: 30000 });
     if (test.code === 0) return true;
     if (!R.WINDOWS) return demarrerDockerLinux(log);
+    const docker = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Docker', 'Docker', 'Docker Desktop.exe');
+    const outilsDocker = path.join(cfg.repo, 'deploy', 'lib', 'windows-commun.ps1');
+    if (!fs.existsSync(docker) && fs.existsSync(outilsDocker)) {
+      // pas de Docker Desktop (Windows Server) : le script demarre la distribution WSL 2 qui porte le moteur Docker
+      log('   Docker ne repond pas : demarrage du moteur Docker (WSL 2)...');
+      const r = await R.powershell(`& '${outilsDocker}' -ActionDocker Demarrer`, { cwd: cfg.repo, log: (l) => log(`   ${l}`), delaiMs: 6 * 60 * 1000 });
+      if (r.code !== 0) throw new Error('le moteur Docker (WSL 2) ne demarre pas (deploy\\vmN\\windows\\install-missing.ps1 a-t-il ete lance ?)');
+      return true;
+    }
     log('   Docker ne repond pas : lancement de Docker Desktop...');
     await R.powershell(`Start-Process "$env:ProgramFiles\\Docker\\Docker\\Docker Desktop.exe"`);
     for (let i = 0; i < 60; i++) {
@@ -258,7 +273,7 @@ module.exports = function creerMachine(cfg) {
       `foreach ($x in $s) { Stop-Service -Name $x.Name -Force; Set-Service -Name $x.Name -StartupType Manual; "Service arrete (demarrage passe en Manuel) : $($x.Name)" }\n` +
       `Start-Sleep 2\n` +
       `Get-NetTCPConnection -State Listen -LocalPort 5432,5672,15672 -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue; ` +
-      `if ($p -and $p.ProcessName -notmatch '^(com\\.docker|vpnkit|wslrelay|wsl|docker)') { Stop-Process -Id $p.Id -Force; "Processus arrete : $($p.ProcessName) (port $($_.LocalPort))" } }\n` +
+      `if ($p -and $p.ProcessName -notmatch '^(com\\.docker|vpnkit|wslrelay|wsl|docker|svchost|System)') { Stop-Process -Id $p.Id -Force; "Processus arrete : $($p.ProcessName) (port $($_.LocalPort))" } }\n` +
       `'Ports 5432 / 5672 / 15672 : liberes (hors Docker).'`,
   };
 
@@ -268,7 +283,10 @@ module.exports = function creerMachine(cfg) {
   // Le PC de pilotage est la premiere machine de la configuration ; les autres sont des VM gerees par agent.
   const poste = cfg.machines[0].id === machine.id;
   const dossierVm = { railway: 'vm1', vm2: 'vm2', vm3: 'vm3', vm4: 'vm4' }[machine.id];
-  const scriptVm = (nom) => (dossierVm ? path.join(cfg.repo, 'deploy', dossierVm, nom + (R.WINDOWS ? '.ps1' : '.sh')) : null);
+  // VM1 et VM2 ont un dossier par systeme (deploy/vm1/linux, deploy/vm1/windows...) : le panneau prend celui de CETTE machine.
+  // VM3 et VM4 sont toujours Windows : leurs scripts sont directement dans deploy/vm3, deploy/vm4.
+  const dossierParOs = dossierVm === 'vm1' || dossierVm === 'vm2' ? [R.WINDOWS ? 'windows' : 'linux'] : [];
+  const scriptVm = (nom) => (dossierVm ? path.join(cfg.repo, 'deploy', dossierVm, ...dossierParOs, nom + (R.WINDOWS ? '.ps1' : '.sh')) : null);
   const aScript = (nom) => !!scriptVm(nom) && fs.existsSync(scriptVm(nom));
   const lancerScript = async (nom, log, args = '') => {
     const f = scriptVm(nom);
@@ -358,7 +376,7 @@ module.exports = function creerMachine(cfg) {
     },
     {
       id: 'docker',
-      nom: R.WINDOWS ? 'Demarrer Docker Desktop' : 'Demarrer le service Docker',
+      nom: R.WINDOWS ? 'Demarrer Docker (Docker Desktop, ou le moteur dans WSL 2)' : 'Demarrer le service Docker',
       groupe: 'Preparation',
       visible: aBrique('infra') || aBrique('gateway'),
       fn: async (log) => {
@@ -512,21 +530,21 @@ module.exports = function creerMachine(cfg) {
       id: 'logs-kong',
       nom: 'Dernieres requetes Kong (lisible)',
       groupe: 'Diagnostic',
-      visible: aBrique('gateway') && !R.WINDOWS && aScript('logs-kong'),
+      visible: aBrique('gateway') && aScript('logs-kong'),
       fn: async (log) => (await lancerScript('logs-kong', log, '--sans-suivi --lignes=40'), true), // le code de sortie du formateur ne signifie rien ici
     },
     {
       id: 'logs-kong-erreurs',
       nom: 'Requetes refusees ou en erreur par Kong (401, 403, 429, 502)',
       groupe: 'Diagnostic',
-      visible: aBrique('gateway') && !R.WINDOWS && aScript('logs-kong'),
+      visible: aBrique('gateway') && aScript('logs-kong'),
       fn: async (log) => (await lancerScript('logs-kong', log, '--sans-suivi --lignes=200 --erreurs'), true),
     },
     {
       id: 'etat-donnees',
       nom: 'Contenu des bases, files RabbitMQ et e-mails',
       groupe: 'Diagnostic',
-      visible: aBrique('infra') && !R.WINDOWS,
+      visible: aBrique('infra') && !(poste && R.WINDOWS),
       fn: async (log) => {
         const profil = machine.infraProfile || 'all';
         log('--- Bases PostgreSQL (lignes par table)');

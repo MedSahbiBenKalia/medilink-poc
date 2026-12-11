@@ -1,9 +1,9 @@
 #!/bin/bash
 # VM2 (Azure, Ubuntu) : etat des conteneurs, des ports, des bases, de l'agent du panneau et de Tailscale.
 #
-# Usage : bash deploy/vm2/status.sh
+# Usage : bash deploy/vm2/linux/status.sh
 
-RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$RACINE/infra" || exit 1
 
 echo "--- Conteneurs"

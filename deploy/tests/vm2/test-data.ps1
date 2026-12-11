@@ -83,7 +83,7 @@ $ouverts = 0
 foreach ($p in $ports) {
     $o = Test-Port $Hote $p[1]
     if ($o) { $ouverts++ }
-    Resultat "port $($p[1]) $($p[0])" $o ($(if ($o) { 'ouvert' } else { 'ferme ou injoignable' })) "verifier : bash deploy/vm2/status.sh (sur la VM2), Tailscale, bash deploy/vm2/start-data.sh"
+    Resultat "port $($p[1]) $($p[0])" $o ($(if ($o) { 'ouvert' } else { 'ferme ou injoignable' })) "verifier : bash deploy/vm2/linux/status.sh (sur la VM2), Tailscale, bash deploy/vm2/linux/start-data.sh"
 }
 if ($ouverts -eq 0) {
     Write-Host "`nAucun port ne repond sur $Hote. Verifier que la VM2 est demarree (Azure), Tailscale, puis start-data.sh." -ForegroundColor Red
@@ -192,7 +192,7 @@ if (-not $SansAgent) {
     $a = Appeler 'GET' "http://${Hote}:7070/api/m/vm2/etat" -Entetes @("X-Panel-Token: $jeton")
     $detail = "HTTP $($a.Code)"
     if ($a.Json -and $a.Json.briques) { $detail += ' ' + ((@($a.Json.briques) | ForEach-Object { "$($_.id)=$($_.etat)" }) -join ', ') }
-    Resultat 'agent vm2 : etat' ($a.Code -eq 200) $detail 'HTTP 401/403 = jeton different de celui de la VM2 ; 0 = agent arrete (bash deploy/vm2/start-agent.sh)'
+    Resultat 'agent vm2 : etat' ($a.Code -eq 200) $detail 'HTTP 401/403 = jeton different de celui de la VM2 ; 0 = agent arrete (bash deploy/vm2/linux/start-agent.sh)'
 }
 
 # ------------------------------------------------------------------ resultat

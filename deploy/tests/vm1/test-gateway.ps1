@@ -9,7 +9,7 @@
 # passage jusqu'aux vraies briques (reponse identique a un appel direct, en-tetes Via et X-Correlation-ID) ;
 # ESB et Camunda (en avertissement s'ils sont arretes) ; 429 sur une rafale.
 # Les cles d'API sont lues dans gateway\.env. Chaque ligne affiche [OK], [KO] ou [AVERT]. Code de sortie 1 s'il y a un KO.
-# Pendant le test, suivre les requetes en direct sur la VM1 : bash deploy/vm1/logs-kong.sh
+# Pendant le test, suivre les requetes en direct sur la VM1 : bash deploy/vm1/linux/logs-kong.sh
 param(
     [string]$Hote = '100.106.0.2',
     [string]$HoteBriques = '',
@@ -75,9 +75,9 @@ $ouverts = 0
 foreach ($p in @(@('proxy', 8000), @('administration', 8001))) {
     $o = Test-Port $Hote $p[1]
     if ($o) { $ouverts++ }
-    Resultat "port $($p[1]) Kong $($p[0])" $o ($(if ($o) { 'ouvert' } else { 'ferme ou injoignable' })) 'sur la VM1 : bash deploy/vm1/status.sh puis bash deploy/vm1/start-gateway.sh'
+    Resultat "port $($p[1]) Kong $($p[0])" $o ($(if ($o) { 'ouvert' } else { 'ferme ou injoignable' })) 'sur la VM1 : bash deploy/vm1/linux/status.sh puis bash deploy/vm1/linux/start-gateway.sh'
 }
-if ($ouverts -eq 0) { Write-Host "`nKong ne repond pas sur $Hote. Verifier Tailscale, la VM1 et : bash deploy/vm1/start-gateway.sh" -ForegroundColor Red; exit 1 }
+if ($ouverts -eq 0) { Write-Host "`nKong ne repond pas sur $Hote. Verifier Tailscale, la VM1 et : bash deploy/vm1/linux/start-gateway.sh" -ForegroundColor Red; exit 1 }
 
 # ------------------------------------------------------------------ 2. configuration chargee
 Titre '2. Configuration chargee (API d administration)'
@@ -96,7 +96,7 @@ Resultat 'consommateurs (roles)' ($co.Json -and @($co.Json.data).Count -eq 5) "$
 $pl = Appeler "$admin/plugins" -PauseMs 0
 $noms = if ($pl.Json) { @($pl.Json.data | ForEach-Object { $_.name } | Sort-Object -Unique) } else { @() }
 foreach ($n in 'key-auth', 'acl', 'rate-limiting', 'correlation-id', 'file-log') {
-    $aide = if ($n -eq 'file-log') { 'file-log absent : git pull puis bash deploy/vm1/start-gateway.sh (le journal de logs-kong.sh en depend)' } else { '' }
+    $aide = if ($n -eq 'file-log') { 'file-log absent : git pull puis bash deploy/vm1/linux/start-gateway.sh (le journal de logs-kong.sh en depend)' } else { '' }
     Resultat "plugin $n" ($noms -contains $n) $(if ($noms -contains $n) { 'actif' } else { 'absent' }) $aide
 }
 

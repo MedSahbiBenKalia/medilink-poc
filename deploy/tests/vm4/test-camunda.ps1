@@ -185,7 +185,7 @@ if (-not $SansKong) {
     } else {
         $k = Appeler 'GET' "http://${HoteKong}:8000/api/workflow/version" -Entetes @("apikey: $cleAdmin")
         if ($k.Code -eq 200 -and $k.Json.version) { Resultat 'GET /api/workflow/version via Kong' $true "HTTP 200 version $($k.Json.version) (Kong -> ${Hote}:8080)" }
-        elseif ($k.Code -in 502, 503, 504) { Avertir 'GET /api/workflow/version via Kong' "HTTP $($k.Code) : Kong ne joint pas Camunda (${Hote}:8080). Relancer la gateway : bash deploy/vm1/start-gateway.sh (config pc-4vm.json) puis verifier Tailscale" }
+        elseif ($k.Code -in 502, 503, 504) { Avertir 'GET /api/workflow/version via Kong' "HTTP $($k.Code) : Kong ne joint pas Camunda (${Hote}:8080). Relancer la gateway : bash deploy/vm1/linux/start-gateway.sh (config pc-4vm.json) puis verifier Tailscale" }
         else { Resultat 'GET /api/workflow/version via Kong' $false "HTTP $($k.Code) $(Court $k.Texte)" }
     }
 }

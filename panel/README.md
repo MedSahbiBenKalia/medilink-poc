@@ -71,7 +71,7 @@ Deploiement reel (PC + 4 VM) : le fichier **`config/pc-4vm.json`** est deja dans
 1. Copier `config/multi.example.json` en `config/multi.json`, mettre les IP Tailscale, un jeton commun, la repartition
    des briques (`components`) et, si besoin, les chemins propres a une machine (`paths`).
 2. Copier le depot (avec ce fichier) sur chaque machine et lancer : `.\start-panel.ps1 -Config config/pc-4vm.json -Machine <id>`
-   (sur les VM Linux : `deploy/vm1/start-agent.sh`, `deploy/vm2/start-agent.sh` ; sur les VM Windows : `deploym3\start-agent.ps1`, `deploym4\start-agent.ps1`).
+   (sur les VM Linux : `deploy/vm1/linux/start-agent.sh`, `deploy/vm2/linux/start-agent.sh` ; sur les VM Windows : `deploy\vm3\start-agent.ps1`, `deploy\vm4\start-agent.ps1` ; si la VM1 ou la VM2 est Windows : `deploy\vm1\windows\start-agent.ps1`, `deploy\vm2\windows\start-agent.ps1`).
 3. Ouvrir le panneau de n'importe quelle machine : il sert de hub (etat de toutes les machines, Tout demarrer dans l'ordre,
    journaux et actions relayes vers la bonne machine).
 

@@ -1,20 +1,20 @@
 #!/bin/bash
 # VM1 (Railway, Linux) : demarre la gateway Kong (Docker, mode sans base) a cote des 6 services.
 #
-# Usage (depuis la racine du depot, apres un `git pull` et `bash deploy/vm1/install-missing.sh`) :
-#   bash deploy/vm1/start-gateway.sh
-#   CONFIG=config/pc-4vm.json bash deploy/vm1/start-gateway.sh     # autre config du panneau
+# Usage (depuis la racine du depot, apres un `git pull` et `bash deploy/vm1/linux/install-missing.sh`) :
+#   bash deploy/vm1/linux/start-gateway.sh
+#   CONFIG=config/pc-4vm.json bash deploy/vm1/linux/start-gateway.sh     # autre config du panneau
 #
 # Ecrit gateway/.env a partir de la config du panneau (adresses Tailscale des briques), recree le conteneur
 # medilink-kong, attend qu'il soit en bonne sante, puis fait un controle (une requete sans cle doit donner 401).
 # Point d'entree : http://100.106.0.2:8000/api/...   Administration : http://localhost:8001 (sur la boite)
-# Journal des requetes en direct : bash deploy/vm1/logs-kong.sh
+# Journal des requetes en direct : bash deploy/vm1/linux/logs-kong.sh
 
-RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../../.." && pwd)"
 CONFIG="${CONFIG:-config/pc-4vm.json}"
 
 if ! docker info >/dev/null 2>&1; then
-  echo "ERREUR : Docker ne repond pas. Lancer : bash deploy/vm1/install-missing.sh"
+  echo "ERREUR : Docker ne repond pas. Lancer : bash deploy/vm1/linux/install-missing.sh"
   exit 1
 fi
 if ip -br addr 2>/dev/null | grep -q tailscale0; then :; else

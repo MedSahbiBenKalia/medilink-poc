@@ -16,7 +16,7 @@ Contrat commun (ports, URL, formats, donnees de test) : [`interfaces.md`](interf
 | [`mocks/`](mocks/README.md) | CNAM, assureur, portail, fournisseur, generateur DossierSoins |
 | [`gateway/`](gateway/README.md) | Kong (8000) : point d'entree des postes, une cle d'API par role |
 | [`panel/`](panel/README.md) | panneau de pilotage web : tout demarrer et jouer les processus en un clic (PC, multi-PC, telephone) |
-| [`deploy/`](deploy/vm1/README.md) | scripts et tests par machine du deploiement reparti : [VM1](deploy/vm1/README.md) (services + Kong), [VM2](deploy/vm2/README.md) (donnees), [VM3](deploy/vm3/README.md) (partenaires), [VM4](deploy/vm4/README.md) (Camunda) |
+| [`deploy/`](deploy/vm1/README.md) | scripts et tests par machine du deploiement reparti : [VM1](deploy/vm1/README.md) (services + Kong), [VM2](deploy/vm2/README.md) (donnees) : ces deux-la en `linux/` et `windows/`, [VM3](deploy/vm3/README.md) (partenaires), [VM4](deploy/vm4/README.md) (Camunda) |
 | [`docs/`](docs/README.md) | [plan reseau reel](docs/reseau.md), [roles par machine](docs/multi-machine.md), script de demo |
 
 ## Deux facons de l'executer

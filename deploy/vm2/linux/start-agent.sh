@@ -3,17 +3,17 @@
 # Le panneau du PC peut alors demarrer / arreter / suivre PostgreSQL, RabbitMQ et Mailpit depuis son interface.
 #
 # Usage (depuis la racine du depot, apres un `git pull`) :
-#   bash deploy/vm2/start-agent.sh
+#   bash deploy/vm2/linux/start-agent.sh
 #
 # Prerequis :
 #   - la machine "vm2" existe dans la config (pc-2vm.json, pc-3vm.json, pc-3vm-kong.json ou pc-4vm.json, avec le composant "infra")
-#   - config : par defaut config/pc-4vm.json ; sinon  CONFIG=config/pc-2vm.json bash deploy/vm2/start-agent.sh
+#   - config : par defaut config/pc-4vm.json ; sinon  CONFIG=config/pc-2vm.json bash deploy/vm2/linux/start-agent.sh
 #   - panel/.token contient le MEME jeton que sur le PC :  echo "<jeton>" > panel/.token
 #
 # Log de l'agent : ~/logs/panel.log
 
 CONFIG="${CONFIG:-config/pc-4vm.json}"   # le MEME fichier que sur le PC
-RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../../.." && pwd)"
 LOGS="${LOGS:-$HOME/logs}"
 mkdir -p "$LOGS"
 

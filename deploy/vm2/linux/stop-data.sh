@@ -2,11 +2,11 @@
 # VM2 (Azure, Ubuntu) : arrete PostgreSQL, RabbitMQ et Mailpit. Les donnees sont GARDEES (volume pgdata).
 # N'arrete pas l'agent du panneau ni Tailscale.
 #
-# Usage : bash deploy/vm2/stop-data.sh
+# Usage : bash deploy/vm2/linux/stop-data.sh
 #
 # Remise a zero complete des bases (efface tout) : cd infra && docker compose --profile all down -v
 
-RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$RACINE/infra" || exit 1
 
 docker compose --profile all down

@@ -1,11 +1,11 @@
 #!/bin/bash
 # VM1 (Railway, Linux) : verifie ce qui est deja installe pour les 6 services, la gateway Kong et l'agent du panneau.
 # Ne modifie rien. Code de sortie = nombre d'elements manquants.
-# Pour installer ce qui manque : bash deploy/vm1/install-missing.sh
+# Pour installer ce qui manque : bash deploy/vm1/linux/install-missing.sh
 #
-# Usage : bash deploy/vm1/check-install.sh
+# Usage : bash deploy/vm1/linux/check-install.sh
 
-RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../../.." && pwd)"
 MANQUE=0
 IMAGE_KONG="kong:3.9"
 
@@ -21,11 +21,11 @@ echo
 echo "--- Logiciels"
 if command -v node >/dev/null; then
   v="$(node -v | tr -d v | cut -d. -f1)"
-  [ "$v" -ge 18 ] && etat "Node.js" ok "$(node -v)" || etat "Node.js" ko "$(node -v) (minimum 18)" "bash deploy/vm1/install-missing.sh"
-else etat "Node.js" ko "absent" "bash deploy/vm1/install-missing.sh"; fi
-command -v npm >/dev/null && etat "npm" ok "$(npm -v)" || etat "npm" ko "absent (vient avec Node.js)" "bash deploy/vm1/install-missing.sh"
-command -v git >/dev/null && etat "Git" ok "$(git --version | cut -d' ' -f3)" || etat "Git" ko "absent" "bash deploy/vm1/install-missing.sh"
-command -v curl >/dev/null && etat "curl" ok "present" || etat "curl" ko "absent" "bash deploy/vm1/install-missing.sh"
+  [ "$v" -ge 18 ] && etat "Node.js" ok "$(node -v)" || etat "Node.js" ko "$(node -v) (minimum 18)" "bash deploy/vm1/linux/install-missing.sh"
+else etat "Node.js" ko "absent" "bash deploy/vm1/linux/install-missing.sh"; fi
+command -v npm >/dev/null && etat "npm" ok "$(npm -v)" || etat "npm" ko "absent (vient avec Node.js)" "bash deploy/vm1/linux/install-missing.sh"
+command -v git >/dev/null && etat "Git" ok "$(git --version | cut -d' ' -f3)" || etat "Git" ko "absent" "bash deploy/vm1/linux/install-missing.sh"
+command -v curl >/dev/null && etat "curl" ok "present" || etat "curl" ko "absent" "bash deploy/vm1/linux/install-missing.sh"
 if command -v tailscale >/dev/null; then
   if tailscale ip -4 >/dev/null 2>&1; then etat "Tailscale" ok "connecte, $(tailscale ip -4 | head -1)"
   else etat "Tailscale" ko "installe mais non connecte" "deploy/docs/railway-troubleshooting.md"; fi
@@ -40,15 +40,15 @@ if command -v docker >/dev/null; then
   if docker info >/dev/null 2>&1; then
     etat "Docker (service)" ok "version $(docker info --format '{{.ServerVersion}}' 2>/dev/null)"
     if docker image inspect "$IMAGE_KONG" >/dev/null 2>&1; then etat "Image $IMAGE_KONG" ok "telechargee"
-    else etat "Image $IMAGE_KONG" ko "pas encore telechargee" "bash deploy/vm1/install-missing.sh"; fi
+    else etat "Image $IMAGE_KONG" ko "pas encore telechargee" "bash deploy/vm1/linux/install-missing.sh"; fi
   else
-    etat "Docker (service)" ko "le service ne repond pas" "bash deploy/vm1/install-missing.sh (tente de le lancer)"
+    etat "Docker (service)" ko "le service ne repond pas" "bash deploy/vm1/linux/install-missing.sh (tente de le lancer)"
   fi
-  docker compose version >/dev/null 2>&1 && etat "Docker Compose" ok "$(docker compose version --short)" || etat "Docker Compose" ko "plugin absent" "bash deploy/vm1/install-missing.sh"
+  docker compose version >/dev/null 2>&1 && etat "Docker Compose" ok "$(docker compose version --short)" || etat "Docker Compose" ko "plugin absent" "bash deploy/vm1/linux/install-missing.sh"
 else
-  etat "Docker (client)" ko "absent" "bash deploy/vm1/install-missing.sh"
+  etat "Docker (client)" ko "absent" "bash deploy/vm1/linux/install-missing.sh"
 fi
-[ -f "$RACINE/gateway/.env" ] && etat "gateway/.env" ok "present" || etat "gateway/.env" ko "absent" "bash deploy/vm1/install-missing.sh (ou start-gateway.sh) l'ecrit depuis la config du panneau"
+[ -f "$RACINE/gateway/.env" ] && etat "gateway/.env" ok "present" || etat "gateway/.env" ko "absent" "bash deploy/vm1/linux/install-missing.sh (ou start-gateway.sh) l'ecrit depuis la config du panneau"
 grep -qs "\"gateway\"" "$RACINE/panel/config/pc-4vm.json" && etat "Config pc-4vm.json" ok "gateway sur la machine railway" || etat "Config pc-4vm.json" ko "absente" "git pull"
 
 echo
@@ -58,7 +58,7 @@ for d in patient-couverture sejour-pharmacie facturation commandes; do
   S="$RACINE/services/$d"
   if [ ! -d "$S" ]; then etat "service $d" ko "dossier absent" "git pull"; continue; fi
   m=""; [ -f "$S/.env" ] || m="$m .env"; [ -d "$S/node_modules" ] || m="$m node_modules"
-  [ -z "$m" ] && etat "service $d" ok ".env et node_modules presents" || etat "service $d" ko "manque :$m" "bash deploy/vm1/start-services.sh"
+  [ -z "$m" ] && etat "service $d" ok ".env et node_modules presents" || etat "service $d" ko "manque :$m" "bash deploy/vm1/linux/start-services.sh"
 done
 [ -s "$RACINE/panel/.token" ] && etat "Jeton du panneau" ok "panel/.token" || etat "Jeton du panneau" ko "panel/.token absent" "echo \"<jeton>\" > panel/.token"
 echo "  PORT d'environnement : ${PORT:-non defini} (Railway : 8080, ignore grace a 'PORT=...' en ligne de commande)"
@@ -72,5 +72,5 @@ for s in kong-proxy:8000 kong-admin:8001 patient:8091 couverture:8092 sejour:809
 done
 
 echo
-if [ "$MANQUE" -eq 0 ]; then echo "Tout est installe."; else echo "$MANQUE element(s) manquant(s) : bash deploy/vm1/install-missing.sh"; fi
+if [ "$MANQUE" -eq 0 ]; then echo "Tout est installe."; else echo "$MANQUE element(s) manquant(s) : bash deploy/vm1/linux/install-missing.sh"; fi
 exit "$MANQUE"

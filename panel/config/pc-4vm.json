@@ -2,7 +2,7 @@
   "_aide": [
     "Etape 4 = pc-3vm-kong.json (PC + VM1 services et gateway Kong + VM2 donnees + VM3 partenaires) + VM4 Azure Windows : Camunda 7 (moteur, Tasklist, Cockpit) quitte le PC. Le PC ne garde que les 2 ESB et le generateur DossierSoins. Kong Manager n'est pas expose : ssh -L 8002:localhost:8002 dev.new puis http://localhost:8002.",
     "Le MEME fichier est utilise sur toutes les machines. PC : panel/start-panel.ps1 -Config config/pc-4vm.json -Machine local",
-    "Agents : VM1 bash deploy/vm1/start-agent.sh | VM2 bash deploy/vm2/start-agent.sh | VM3 powershell deploy/vm3/start-agent.ps1 | VM4 powershell deploy/vm4/start-agent.ps1 (chacun accepte CONFIG=config/pc-4vm.json, -Config pour VM3).",
+    "Agents : VM1 bash deploy/vm1/linux/start-agent.sh | VM2 bash deploy/vm2/linux/start-agent.sh | VM3 powershell deploy/vm3/start-agent.ps1 | VM4 powershell deploy/vm4/start-agent.ps1 (chacun accepte CONFIG=config/pc-4vm.json, -Config pour VM3).",
     "Jeton : pas dans ce fichier. Mettre le MEME jeton dans panel/.token sur chaque machine (voir deploy/docs/railway-troubleshooting.md).",
     "Adresses Tailscale : PC = 100.106.0.1, VM1 Railway = 100.106.0.2, VM2 = 100.106.0.3, VM3 = 100.106.0.4, VM4 = 100.106.0.5. Les URL de 'urls' sont ecrites dans les .env des services (VM1) et dans Kong / les ESB (PC) : toujours des adresses Tailscale, jamais localhost."
   ],

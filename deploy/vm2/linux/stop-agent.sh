@@ -1,7 +1,7 @@
 #!/bin/bash
 # VM2 (Azure, Ubuntu) : arrete l'agent du panneau (port 7070). Les conteneurs continuent de tourner.
 #
-# Usage : bash deploy/vm2/stop-agent.sh
+# Usage : bash deploy/vm2/linux/stop-agent.sh
 
 pkill -f "server.js --config" 2>/dev/null
 sleep 1

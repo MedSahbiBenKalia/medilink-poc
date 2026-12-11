@@ -1,11 +1,11 @@
 #!/bin/bash
 # VM2 (Azure, Ubuntu) : verifie ce qui est deja installe pour les donnees (Docker, PostgreSQL, RabbitMQ, Mailpit)
 # et pour l'agent du panneau. Ne modifie rien. Code de sortie = nombre d'elements manquants.
-# Pour installer ce qui manque : bash deploy/vm2/install.sh (saute ce qui est deja la).
+# Pour installer ce qui manque : bash deploy/vm2/linux/install.sh (saute ce qui est deja la).
 #
-# Usage : bash deploy/vm2/check-install.sh
+# Usage : bash deploy/vm2/linux/check-install.sh
 
-RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../../.." && pwd)"
 MANQUE=0
 
 # etat <nom> <ok|ko> <detail> [aide]
@@ -20,31 +20,31 @@ echo
 echo "--- Logiciels"
 if command -v docker >/dev/null; then
   etat "Docker" ok "$(docker --version | cut -d' ' -f3 | tr -d ,)"
-  docker compose version >/dev/null 2>&1 && etat "Docker Compose" ok "$(docker compose version --short)" || etat "Docker Compose" ko "plugin absent" "bash deploy/vm2/install.sh"
+  docker compose version >/dev/null 2>&1 && etat "Docker Compose" ok "$(docker compose version --short)" || etat "Docker Compose" ko "plugin absent" "bash deploy/vm2/linux/install.sh"
   if docker info >/dev/null 2>&1; then etat "Docker sans sudo" ok "groupe docker actif"
   else etat "Docker sans sudo" ko "daemon inaccessible pour $USER" "se reconnecter en ssh (groupe docker) ou : sudo systemctl start docker"; fi
 else
-  etat "Docker" ko "absent" "bash deploy/vm2/install.sh"
+  etat "Docker" ko "absent" "bash deploy/vm2/linux/install.sh"
 fi
 if command -v node >/dev/null; then
   v="$(node -v | tr -d v | cut -d. -f1)"
-  [ "$v" -ge 18 ] && etat "Node.js" ok "$(node -v) (conseille 22)" || etat "Node.js" ko "$(node -v) (minimum 18)" "bash deploy/vm2/install.sh"
-else etat "Node.js" ko "absent" "bash deploy/vm2/install.sh"; fi
+  [ "$v" -ge 18 ] && etat "Node.js" ok "$(node -v) (conseille 22)" || etat "Node.js" ko "$(node -v) (minimum 18)" "bash deploy/vm2/linux/install.sh"
+else etat "Node.js" ko "absent" "bash deploy/vm2/linux/install.sh"; fi
 command -v git >/dev/null && etat "Git" ok "$(git --version | cut -d' ' -f3)" || etat "Git" ko "absent" "sudo apt-get install -y git"
 if command -v tailscale >/dev/null; then
   if tailscale ip -4 >/dev/null 2>&1; then etat "Tailscale" ok "connecte, $(tailscale ip -4 | head -1)"
   else etat "Tailscale" ko "installe mais non connecte" "sudo tailscale up"; fi
-else etat "Tailscale" ko "absent" "bash deploy/vm2/install.sh"; fi
+else etat "Tailscale" ko "absent" "bash deploy/vm2/linux/install.sh"; fi
 
 echo
 echo "--- Depot et donnees"
 [ -d "$RACINE/.git" ] && etat "Depot MediLink" ok "branche $(git -C "$RACINE" rev-parse --abbrev-ref HEAD)" || etat "Depot MediLink" ko "pas un depot git"
-[ -f "$RACINE/infra/.env" ] && etat "infra/.env" ok "present" || etat "infra/.env" ko "absent" "bash deploy/vm2/start-data.sh (le cree)"
+[ -f "$RACINE/infra/.env" ] && etat "infra/.env" ok "present" || etat "infra/.env" ko "absent" "bash deploy/vm2/linux/start-data.sh (le cree)"
 grep -qs '"id": "vm2"' "$RACINE"/panel/config/pc-2vm.json "$RACINE"/panel/config/pc-3vm.json "$RACINE"/panel/config/pc-3vm-kong.json "$RACINE"/panel/config/pc-4vm.json && etat "Config machine vm2" ok "panel/config/pc-2vm.json a pc-4vm.json" || etat "Config machine vm2" ko "absente" "git pull"
 [ -s "$RACINE/panel/.token" ] && etat "Jeton du panneau" ok "panel/.token" || etat "Jeton du panneau" ko "panel/.token absent" "echo \"<jeton>\" > panel/.token"
 if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
   n="$(cd "$RACINE/infra" && docker compose --profile all ps -q 2>/dev/null | wc -l)"
-  [ "$n" -ge 3 ] && etat "Conteneurs infra" ok "$n en marche" || etat "Conteneurs infra" ko "$n en marche sur 3" "bash deploy/vm2/start-data.sh"
+  [ "$n" -ge 3 ] && etat "Conteneurs infra" ok "$n en marche" || etat "Conteneurs infra" ko "$n en marche sur 3" "bash deploy/vm2/linux/start-data.sh"
 fi
 
 echo

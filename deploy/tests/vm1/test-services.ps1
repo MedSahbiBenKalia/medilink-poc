@@ -74,7 +74,7 @@ foreach ($s in @(@('Patient', $pat), @('Couverture', $cou), @('Sejour', $sej), @
     if ($r.Code -eq 200) { $vivants++ }
 }
 if ($vivants -eq 0) {
-    Write-Host "`nAucun service ne repond sur $Hote. Verifier : bash deploy/vm1/status.sh (sur Railway) et Tailscale." -ForegroundColor Red
+    Write-Host "`nAucun service ne repond sur $Hote. Verifier : bash deploy/vm1/linux/status.sh (sur Railway) et Tailscale." -ForegroundColor Red
     exit 1
 }
 

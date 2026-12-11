@@ -3,12 +3,12 @@
 # Meme docker-compose que sur le PC (infra/docker-compose.yml, profil "all").
 #
 # Usage (depuis la racine du depot, apres un `git pull`) :
-#   bash deploy/vm2/start-data.sh
+#   bash deploy/vm2/linux/start-data.sh
 #
 # Au tout premier demarrage, PostgreSQL cree les bases soins, pharmacie et gestion
 # (scripts infra/postgres/init). Les donnees sont gardees dans le volume Docker "pgdata".
 
-RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$RACINE/infra" || exit 1
 
 if [ ! -f .env ]; then
@@ -23,4 +23,4 @@ docker compose --profile all up -d --wait --wait-timeout 180 || {
 }
 
 echo
-bash "$RACINE/deploy/vm2/status.sh"
+bash "$RACINE/deploy/vm2/linux/status.sh"

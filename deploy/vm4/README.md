@@ -70,10 +70,10 @@ Les instances en cours sur le PC ne sont **pas** migrées (base H2 locale) : les
 2. **Configuration** : passer de `pc-3vm-kong.json` à `panel/config/pc-4vm.json` (déjà dans le dépôt) : machine `vm4` avec `camunda`
    (retiré de `local`) et `urls.camunda` → `100.106.0.5`. Commit, push, puis `git pull` sur le PC, la VM1 et la VM4.
 3. **VM4** : étape 2 et 3 ci-dessus (installation, `start-camunda.ps1`, `deploy-processes.ps1`).
-4. **VM1** : Kong doit joindre le nouveau Camunda : `CONFIG=config/pc-4vm.json bash deploy/vm1/start-gateway.sh`.
+4. **VM1** : Kong doit joindre le nouveau Camunda : `CONFIG=config/pc-4vm.json bash deploy/vm1/linux/start-gateway.sh`.
 5. **PC** : relancer le panneau (`panel\start-panel.ps1 -Config config/pc-4vm.json -Machine local`), « Appliquer la configuration »,
    puis redémarrer **ESB** (nouvelle adresse de Camunda).
-6. **Agents des autres VM** : ils doivent lire la même configuration : `CONFIG=config/pc-4vm.json bash deploy/vm1/start-agent.sh`
+6. **Agents des autres VM** : ils doivent lire la même configuration : `CONFIG=config/pc-4vm.json bash deploy/vm1/linux/start-agent.sh`
    (idem `vm2`), `powershell deploy\vm3\start-agent.ps1 -Config config/pc-4vm.json`.
 7. **Tests** : `deploy\tests\vm4\test-camunda.ps1`, `deploy\tests\vm1\test-gateway.ps1` (la route Camunda passe en OK), puis processus 1 et 2 depuis le panneau.
 

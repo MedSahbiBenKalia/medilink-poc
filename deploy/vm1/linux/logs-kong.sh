@@ -3,21 +3,21 @@
 # appele, le role, le code de reponse, la duree et l'adresse a laquelle Kong l'a transmise (ou la raison du refus).
 #
 # Usage :
-#   bash deploy/vm1/logs-kong.sh                      # les 20 dernieres requetes, puis en direct
-#   bash deploy/vm1/logs-kong.sh --detail             # un bloc par requete (client, route, adresse transmise, latences, correlation)
-#   bash deploy/vm1/logs-kong.sh --erreurs            # seulement les reponses >= 400 (401, 403, 429, 502...)
-#   bash deploy/vm1/logs-kong.sh --role=accueil       # un seul role
-#   bash deploy/vm1/logs-kong.sh --chemin=/api/stocks # seulement les chemins contenant ce texte
-#   bash deploy/vm1/logs-kong.sh --lignes=100         # historique plus long (--lignes=0 : seulement le direct)
-#   bash deploy/vm1/logs-kong.sh --sans-suivi         # affiche les dernieres requetes puis s'arrete (utilise par le panneau)
-#   bash deploy/vm1/logs-kong.sh --brut               # lignes JSON telles quelles
-#   bash deploy/vm1/logs-kong.sh --erreurs-kong       # ajoute les erreurs internes de Kong (brique injoignable, config...)
+#   bash deploy/vm1/linux/logs-kong.sh                      # les 20 dernieres requetes, puis en direct
+#   bash deploy/vm1/linux/logs-kong.sh --detail             # un bloc par requete (client, route, adresse transmise, latences, correlation)
+#   bash deploy/vm1/linux/logs-kong.sh --erreurs            # seulement les reponses >= 400 (401, 403, 429, 502...)
+#   bash deploy/vm1/linux/logs-kong.sh --role=accueil       # un seul role
+#   bash deploy/vm1/linux/logs-kong.sh --chemin=/api/stocks # seulement les chemins contenant ce texte
+#   bash deploy/vm1/linux/logs-kong.sh --lignes=100         # historique plus long (--lignes=0 : seulement le direct)
+#   bash deploy/vm1/linux/logs-kong.sh --sans-suivi         # affiche les dernieres requetes puis s'arrete (utilise par le panneau)
+#   bash deploy/vm1/linux/logs-kong.sh --brut               # lignes JSON telles quelles
+#   bash deploy/vm1/linux/logs-kong.sh --erreurs-kong       # ajoute les erreurs internes de Kong (brique injoignable, config...)
 # Les options se combinent. Ctrl+C affiche un bilan (nombre de requetes par classe de code et par role).
 #
 # Source : fichier /tmp/kong-requests.log du conteneur, ecrit par le plugin file-log (gateway/kong.template.yml).
 # La cle d'API n'est jamais affichee (seul le role l'est).
 
-RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../../.." && pwd)"
 CONTENEUR="${CONTENEUR:-medilink-kong}"
 LIGNES=20
 POUR_FORMAT=()
@@ -34,7 +34,7 @@ for a in "$@"; do
 done
 
 if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$CONTENEUR"; then
-  echo "Le conteneur $CONTENEUR ne tourne pas. Le demarrer : bash deploy/vm1/start-gateway.sh"
+  echo "Le conteneur $CONTENEUR ne tourne pas. Le demarrer : bash deploy/vm1/linux/start-gateway.sh"
   exit 1
 fi
 

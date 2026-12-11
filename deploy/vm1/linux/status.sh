@@ -2,7 +2,7 @@
 # VM1 (Railway, Linux) : liste les services en marche (patient, couverture, sejour, stock, facturation, commandes),
 # la gateway Kong (conteneur, ports, routes), l'agent du panneau et l'etat de Tailscale.
 #
-# Usage : bash deploy/vm1/status.sh
+# Usage : bash deploy/vm1/linux/status.sh
 
 SERVICES="patient:8091 couverture:8092 sejour:8093 stock:8094 facturation:8095 commandes:8096"
 
@@ -29,12 +29,12 @@ etat_kong="$(docker inspect -f '{{.State.Status}} / sante {{.State.Health.Status
 if [ -n "$etat_kong" ]; then
   echo "Gateway Kong     : $etat_kong (proxy 8000, admin 8001)"
   if [ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' localhost:8001/status)" = "200" ]; then
-    echo "                   $(curl -s -m 5 localhost:8001/services | grep -o '"name"' | wc -l) services, $(curl -s -m 5 localhost:8001/routes | grep -o '"name"' | wc -l) routes, $(curl -s -m 5 localhost:8001/consumers | grep -o '"username"' | wc -l) consommateurs ; journal : bash deploy/vm1/logs-kong.sh"
+    echo "                   $(curl -s -m 5 localhost:8001/services | grep -o '"name"' | wc -l) services, $(curl -s -m 5 localhost:8001/routes | grep -o '"name"' | wc -l) routes, $(curl -s -m 5 localhost:8001/consumers | grep -o '"username"' | wc -l) consommateurs ; journal : bash deploy/vm1/linux/logs-kong.sh"
   else
     echo "                   l'API d'administration ne repond pas"
   fi
 else
-  echo "Gateway Kong     : ARRETEE (bash deploy/vm1/start-gateway.sh)"
+  echo "Gateway Kong     : ARRETEE (bash deploy/vm1/linux/start-gateway.sh)"
 fi
 
 echo
