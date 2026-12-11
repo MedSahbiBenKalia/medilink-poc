@@ -311,15 +311,21 @@ function Install-ShimDocker {
 
 # Processus qui empeche la distribution de s'arreter (WSL arrete la machine virtuelle quand plus rien ne tourne).
 # Cree par WMI : il survit a l'agent du panneau qui l'a lance (un enfant direct disparaitrait avec lui).
+function Get-MaintienWsl {
+    return @(Get-CimInstance Win32_Process -Filter "Name = 'wsl.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -match 'sleep infinity' -and $_.CommandLine -match [regex]::Escape($script:DistroWsl) })
+}
+
 function Start-MaintienWsl {
-    $deja = Get-CimInstance Win32_Process -Filter "Name = 'wsl.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -match 'sleep infinity' -and $_.CommandLine -match [regex]::Escape($script:DistroWsl) }
-    if ($deja) { return }
+    if ((Get-MaintienWsl).Count -gt 0) { Write-Host '  maintien de la distribution : deja actif.'; return }
     $cmd = "wsl.exe -d $($script:DistroWsl) -u root --exec /usr/bin/sleep infinity"
     $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd }
     if ($r.ReturnValue -ne 0) {
         Start-Process wsl.exe -ArgumentList '-d', $script:DistroWsl, '-u', 'root', '--exec', '/usr/bin/sleep', 'infinity' -WindowStyle Hidden
     }
+    Start-Sleep -Seconds 2
+    if ((Get-MaintienWsl).Count -gt 0) { Write-Host '  maintien de la distribution : lance (les conteneurs ne s''arretent plus tout seuls).' }
+    else { Write-Host '  ATTENTION : le processus de maintien ne tourne pas : Windows arretera la distribution (et les conteneurs) apres quelques minutes d''inactivite.' -ForegroundColor Yellow }
 }
 
 # Demarre la distribution et le moteur Docker, attend qu'il reponde.

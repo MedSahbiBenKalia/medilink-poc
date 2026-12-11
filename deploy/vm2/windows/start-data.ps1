@@ -16,8 +16,10 @@ $racine = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 . (Join-Path $PSScriptRoot '..\..\lib\windows-commun.ps1')
 Update-PathSession
 
-if (-not (Test-DockerPret)) {
-    Write-Host 'Docker ne repond pas : demarrage...'
+# Mode WSL : toujours passer par Start-Docker (il relance le processus qui empeche Windows d'arreter la distribution,
+# et donc les conteneurs, au bout de quelques minutes d'inactivite)
+if ((Get-ModeDocker $Docker) -eq 'wsl' -or -not (Test-DockerPret)) {
+    Write-Host 'Demarrage / verification du moteur Docker...'
     Start-Docker $Docker
     Update-PathSession
     if (-not (Test-Commande 'docker')) { throw "La commande docker est introuvable dans le PATH : relancer PowerShell (deploy\vm2\windows\install-missing.ps1 l'a ajoutee)." }

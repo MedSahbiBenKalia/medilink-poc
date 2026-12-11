@@ -60,14 +60,17 @@ module.exports = function creerMachine(cfg) {
 
   // ------------------------------------------------------------ Docker
   async function assurerDocker(log) {
-    const test = await R.executer('docker info --format "{{.ServerVersion}}"', { delaiMs: 30000 });
-    if (test.code === 0) return true;
-    if (!R.WINDOWS) return demarrerDockerLinux(log);
     const docker = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Docker', 'Docker', 'Docker Desktop.exe');
     const outilsDocker = path.join(cfg.repo, 'deploy', 'lib', 'windows-commun.ps1');
-    if (!fs.existsSync(docker) && fs.existsSync(outilsDocker)) {
-      // pas de Docker Desktop (Windows Server) : le script demarre la distribution WSL 2 qui porte le moteur Docker
-      log('   Docker ne repond pas : demarrage du moteur Docker (WSL 2)...');
+    // Windows Server (pas de Docker Desktop) : le moteur vit dans une distribution WSL 2 que Windows arrete des qu'aucun
+    // programme ne la tient ouverte (les conteneurs s'arretent alors proprement, "Exited (0)"). On passe donc TOUJOURS par le
+    // script, meme si docker repond deja : il (re)lance le processus qui maintient la distribution allumee.
+    const moteurWsl = R.WINDOWS && !fs.existsSync(docker) && fs.existsSync(outilsDocker);
+    const test = await R.executer('docker info --format "{{.ServerVersion}}"', { delaiMs: 30000 });
+    if (test.code === 0 && !moteurWsl) return true;
+    if (!R.WINDOWS) return demarrerDockerLinux(log);
+    if (moteurWsl) {
+      if (test.code !== 0) log('   Docker ne repond pas : demarrage du moteur Docker (WSL 2)...');
       const r = await R.powershell(`& '${outilsDocker}' -ActionDocker Demarrer`, { cwd: cfg.repo, log: (l) => log(`   ${l}`), delaiMs: 6 * 60 * 1000 });
       if (r.code !== 0) throw new Error('le moteur Docker (WSL 2) ne demarre pas (deploy\\vmN\\windows\\install-missing.ps1 a-t-il ete lance ?)');
       return true;
