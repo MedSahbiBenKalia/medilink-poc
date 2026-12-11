@@ -19,13 +19,13 @@
     },
     {
       "id": "railway",
-      "label": "VM1 Railway - Services metier (Linux)",
+      "label": "VM1 - Services metier",
       "panelUrl": "http://100.106.0.2:7070",
       "components": ["patient", "couverture", "sejour", "stock", "facturation", "commandes"]
     },
     {
       "id": "vm2",
-      "label": "VM2 Azure - Donnees et messagerie (Linux)",
+      "label": "VM2 - Donnees et messagerie",
       "panelUrl": "http://100.106.0.3:7070",
       "infraProfile": "all",
       "components": ["infra"]

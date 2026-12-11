@@ -13,6 +13,16 @@ module.exports = function creerHub(cfg, machineLocale, processus) {
     return m;
   };
   const avecAgent = (m) => m.id === cfg.self.id || !!m.panelUrl;
+  // Nom affiche : le "label" de la configuration, suivi du systeme REEL de la machine (renvoye par son agent) :
+  // "VM1 - Services metier (Windows)". Un "(Linux)" / "(Windows)" ecrit a la main dans le label est ignore.
+  const SYSTEMES = { win32: 'Windows', linux: 'Linux', darwin: 'macOS' };
+  const nomSansSysteme = (m) => String(m.label || m.id).replace(/\s*\((Linux|Windows|macOS)\)\s*$/i, '');
+  const systemeConnu = {}; // dernier systeme vu par machine : garde le suffixe quand l'agent devient injoignable
+  const nomAffiche = (m, plateforme) => {
+    if (plateforme) systemeConnu[m.id] = plateforme;
+    const p = plateforme || systemeConnu[m.id];
+    return SYSTEMES[p] ? `${nomSansSysteme(m)} (${SYSTEMES[p]})` : nomSansSysteme(m);
+  };
 
   // Appel de l'API machine : en direct pour soi, en HTTP (avec le jeton) pour les autres.
   async function appeler(m, methode, chemin, corps) {
@@ -39,7 +49,7 @@ module.exports = function creerHub(cfg, machineLocale, processus) {
       const n = ports.filter((p) => p.ouvert).length;
       res.push({ id: b.id, nom: b.nom, groupe: b.groupe, type: 'distant', ports, etat: n === ports.length ? 'marche' : n ? 'partiel' : 'arret', gere: null });
     }
-    return { machine: m.id, nom: m.label || m.id, sansAgent: true, hote, briques: res };
+    return { machine: m.id, nom: nomSansSysteme(m), sansAgent: true, hote, briques: res };
   }
 
   async function vueEnsemble() {
@@ -47,9 +57,9 @@ module.exports = function creerHub(cfg, machineLocale, processus) {
       machines.map(async (m) => {
         try {
           const e = avecAgent(m) ? await appeler(m, 'GET', 'etat') : await etatSansAgent(m);
-          return { ...e, id: m.id, nom: m.label || m.id, injoignable: false };
+          return { ...e, id: m.id, nom: nomAffiche(m, e.plateforme), injoignable: false };
         } catch (e) {
-          return { id: m.id, machine: m.id, nom: m.label || m.id, injoignable: true, erreur: e.message, briques: [] };
+          return { id: m.id, machine: m.id, nom: nomAffiche(m, null), injoignable: true, erreur: e.message, briques: [] };
         }
       })
     );

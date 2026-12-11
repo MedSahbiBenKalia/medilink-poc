@@ -20,7 +20,7 @@
     },
     {
       "id": "railway",
-      "label": "VM1 Railway - Services metier (Linux)",
+      "label": "VM1 - Services metier",
       "panelUrl": "http://100.106.0.2:7070",
       "components": ["patient", "couverture", "sejour", "stock", "facturation", "commandes"]
     }

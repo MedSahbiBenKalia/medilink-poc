@@ -19,20 +19,20 @@
     },
     {
       "id": "railway",
-      "label": "VM1 Railway - Services metier et gateway Kong (Linux)",
+      "label": "VM1 - Services metier et gateway Kong",
       "panelUrl": "http://100.106.0.2:7070",
       "components": ["patient", "couverture", "sejour", "stock", "facturation", "commandes", "gateway"]
     },
     {
       "id": "vm2",
-      "label": "VM2 Azure - Donnees et messagerie (Linux)",
+      "label": "VM2 - Donnees et messagerie",
       "panelUrl": "http://100.106.0.3:7070",
       "infraProfile": "all",
       "components": ["infra"]
     },
     {
       "id": "vm3",
-      "label": "VM3 Azure - Partenaires (Windows)",
+      "label": "VM3 - Partenaires",
       "panelUrl": "http://100.106.0.4:7070",
       "components": ["cnam", "mockoon"]
     }

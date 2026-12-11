@@ -54,7 +54,7 @@ async function routerApi(methode, morceaux, corps, url) {
     return {
       self: cfg.self.id,
       config: path.relative(cfg.panelDir, cfg.fichier),
-      machines: cfg.machines.map((m) => ({ id: m.id, nom: m.label || m.id, agent: hub.avecAgent(m), composants: m.components || [] })),
+      machines: cfg.machines.map((m) => ({ id: m.id, nom: String(m.label || m.id).replace(/\s*\((Linux|Windows|macOS)\)\s*$/i, ''), agent: hub.avecAgent(m), composants: m.components || [] })),
       urls: cfg.urls,
       comptes: COMPTES,
       cles: { accueil: 'cle-accueil', soins: 'cle-soins', facturation: 'cle-facturation', pharmacie: 'cle-pharmacie', admin: 'cle-admin' },
